@@ -1,4 +1,4 @@
-package com.moa.backend.config;
+package com.moa.backend.global.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

@@ -26,7 +26,7 @@ github아이디/type/작업내용-이슈번호
 
 예시: `yuvnn/feat/회의록-요약-API-12`
 
-이슈에 라벨을 달고 담당자를 지정하면 `.github/workflows/create-issue-branch.yml`이 이 형식으로 브랜치를 자동 생성합니다.
+브랜치는 위 형식에 맞춰 직접 생성합니다.
 
 ## type 목록
 
