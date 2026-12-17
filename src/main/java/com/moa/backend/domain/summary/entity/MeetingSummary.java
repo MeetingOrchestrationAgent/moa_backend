@@ -4,7 +4,6 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.ColumnTransformer;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -29,8 +28,7 @@ public class MeetingSummary {
     @Column(name = "created_at")
     private Instant createdAt;
 
-    @Column(name = "embedding", columnDefinition = "vector")
-    @ColumnTransformer(read = "cast(embedding as text)", write = "cast(? as vector)")
+    @Column(name = "embedding", columnDefinition = "text")
     private String embedding;
 
     @Column(name = "embedding_model", length = 100)
