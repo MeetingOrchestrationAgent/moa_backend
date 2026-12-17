@@ -1,0 +1,26 @@
+package com.moa.backend.global.exception;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+
+@Getter
+@RequiredArgsConstructor
+public enum ErrorCode {
+
+    INVALID_REQUEST(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "요청 형식이 올바르지 않습니다."),
+    REQUIRED_AGREEMENT_MISSING(HttpStatus.BAD_REQUEST, "REQUIRED_AGREEMENT_MISSING", "필수 약관에 동의해야 합니다."),
+    INVALID_INVITE_CODE(HttpStatus.BAD_REQUEST, "INVALID_INVITE_CODE", "유효하지 않은 초대 코드입니다."),
+    UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "인증이 필요합니다."),
+    JWT_NOT_VALID(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "토큰이 유효하지 않거나 만료되었습니다."),
+    INVALID_LOGIN_TICKET(HttpStatus.UNAUTHORIZED, "INVALID_LOGIN_TICKET", "로그인 티켓이 유효하지 않거나 만료되었습니다."),
+    INVALID_OAUTH_CALLBACK(HttpStatus.UNAUTHORIZED, "INVALID_OAUTH_CALLBACK", "유효하지 않은 로그인 콜백입니다."),
+    WEBEX_LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "WEBEX_LOGIN_FAILED", "Webex 로그인에 실패했습니다."),
+    USER_NOT_FOUND(HttpStatus.UNAUTHORIZED, "USER_NOT_FOUND", "인증된 사용자 정보를 찾을 수 없습니다."),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "FORBIDDEN", "요청을 수행할 권한이 없습니다."),
+    AUTH_STORE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AUTH_STORE_UNAVAILABLE", "인증 저장소를 사용할 수 없습니다.");
+
+    private final HttpStatus httpStatus;
+    private final String code;
+    private final String message;
+}

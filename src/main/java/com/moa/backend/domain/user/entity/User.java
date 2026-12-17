@@ -1,20 +1,14 @@
 package com.moa.backend.domain.user.entity;
 
 import com.moa.backend.domain.user.enums.AuthProvider;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
-import java.time.Instant;
+import com.moa.backend.domain.user.enums.UserStatus;
+import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.ColumnDefault;
+
+import java.time.Instant;
 
 @Entity
 @Getter
@@ -51,4 +45,29 @@ public class User {
 
     @Column(name = "created_at")
     private Instant createdAt;
+
+    @Column(name = "terms_agreed_at")
+    private Instant termsAgreedAt;
+
+    @Column(name = "marketing_agreed")
+    private Boolean marketingAgreed;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 30)
+    private UserStatus status;
+
+    public void initializeStatus() {
+        if (status == null) {
+            status = termsAgreedAt == null ? UserStatus.PENDING : UserStatus.ACTIVE;
+        }
+    }
+
+    public void agreeToTerms(boolean marketing) {
+        if (this.termsAgreedAt == null) {
+            this.termsAgreedAt = Instant.now();
+        }
+
+        this.marketingAgreed = marketing;
+        this.status = UserStatus.ACTIVE;
+    }
 }

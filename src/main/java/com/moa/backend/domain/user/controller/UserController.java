@@ -1,17 +1,22 @@
 package com.moa.backend.domain.user.controller;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import com.moa.backend.domain.user.dto.UserResponse;
+import com.moa.backend.domain.user.service.UserService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/users")
+@RequiredArgsConstructor
 public class UserController {
 
+    private final UserService users;
+
     @GetMapping("/me")
-    public ResponseEntity<Void> getCurrentUser() {
-        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+    @SecurityRequirement(name = "moaBearer")
+    public UserResponse getUser(@AuthenticationPrincipal Long userId) {
+        return users.getUser(userId);
     }
 }
