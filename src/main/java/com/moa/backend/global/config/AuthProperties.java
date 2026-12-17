@@ -34,7 +34,8 @@ public class AuthProperties {
     }
 
     private void validateUri(URI uri) {
-        if (uri == null || uri.getHost() == null || uri.getUserInfo() != null || "https".equals(uri.getScheme())) {
+        if (uri == null || uri.getHost() == null || uri.getUserInfo() != null
+                || !("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))) {
             throw new IllegalArgumentException("Authentication URLs must be absolute HTTP(S) URLs");
         }
     }
