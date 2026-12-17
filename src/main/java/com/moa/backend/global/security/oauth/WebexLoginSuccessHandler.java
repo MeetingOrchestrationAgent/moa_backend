@@ -12,10 +12,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.client.RestClientException;
 
 import java.io.IOException;
 import com.moa.backend.domain.user.entity.User;
@@ -29,23 +31,27 @@ public class WebexLoginSuccessHandler implements AuthenticationSuccessHandler {
     private final AuthService authService;
     private final AuthProperties authProperties;
     private final OAuth2AuthorizedClientService authClientService;
+    private final WebexPeopleClient webexPeopleClient;
     private final SecurityErrorWriter errors;
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication) throws IOException {
         OidcUser user = (OidcUser) authentication.getPrincipal();
 
-        // 사용자 확인을 마친 Webex 토큰은 MOA 토큰과 별개로 보관하지 않는다.
-        authClientService.removeAuthorizedClient("webex", authentication.getName());
         final String ticket;
         final String status;
 
         try {
+            OAuth2AuthorizedClient client = authClientService.loadAuthorizedClient("webex", authentication.getName());
+            if (client == null) {
+                throw new RestClientException("Webex 액세스 토큰을 찾을 수 없습니다.");
+            }
+            String webexUserId = webexPeopleClient.getMyUserId(client.getAccessToken().getTokenValue());
             String issuer = user.getIdToken().getIssuer().toString();
             String subject = user.getSubject();
             String returnTo = (String) request.getAttribute(WebexAuthorizationRequestRepository.RETURN_TO);
             String sessionId = request.getSession().getId();
-            User member = userService.prepareWebexUser(issuer, subject, user.getEmail(), user.getFullName());
+            User member = userService.prepareWebexUser(issuer, subject, user.getEmail(), user.getFullName(), webexUserId);
 
             if (member.getStatus() == UserStatus.ACTIVE) {
                 status = "LOGIN";
@@ -53,11 +59,17 @@ public class WebexLoginSuccessHandler implements AuthenticationSuccessHandler {
             } else {
                 status = "SIGNUP";
                 ticket = authService.issueSignupTicket(
-                        new WebexUserInfo(issuer, subject, user.getEmail(), user.getFullName(), returnTo), sessionId);
+                        new WebexUserInfo(issuer, subject, webexUserId, user.getEmail(), user.getFullName(), returnTo), sessionId);
             }
+        } catch (RestClientException exception) {
+            errors.write(response, ErrorCode.WEBEX_LOGIN_FAILED);
+            return;
         } catch (DataAccessException exception) {
             errors.write(response, ErrorCode.AUTH_STORE_UNAVAILABLE);
             return;
+        } finally {
+            // 사용자 조회를 마친 Webex 토큰은 MOA 토큰과 별개로 보관하지 않는다.
+            authClientService.removeAuthorizedClient("webex", authentication.getName());
         }
 
         String location = UriComponentsBuilder.fromUri(authProperties.getFrontendRedirectUri())

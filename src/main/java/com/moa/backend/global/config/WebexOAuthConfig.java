@@ -63,7 +63,7 @@ public class WebexOAuthConfig {
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .redirectUri(properties.getRedirectUri().toString())
-                .scope("openid", "email", "profile")
+                .scope("openid", "email", "profile", "spark:people_read")
                 .authorizationUri("https://webexapis.com/v1/authorize")
                 .tokenUri("https://webexapis.com/v1/access_token")
                 .userInfoUri("https://webexapis.com/v1/userinfo")

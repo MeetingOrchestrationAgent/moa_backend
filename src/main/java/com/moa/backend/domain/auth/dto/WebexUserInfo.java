@@ -11,6 +11,8 @@ public class WebexUserInfo {
 
     private String subject;
 
+    private String webexUserId;
+
     private String email;
 
     private String name;

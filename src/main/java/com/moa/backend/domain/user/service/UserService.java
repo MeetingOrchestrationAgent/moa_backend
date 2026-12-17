@@ -20,16 +20,16 @@ public class UserService {
     private final UserRepository userRepository;
 
     @Transactional
-    public User prepareWebexUser(String issuer, String subject, String email, String name) {
-        userRepository.registerIfAbsent(issuer, subject, email, name);
+    public User prepareWebexUser(String issuer, String subject, String email, String name, String webexUserId) {
+        userRepository.registerIfAbsent(issuer, subject, email, name, webexUserId);
         User user = userRepository.findForSignup(issuer, subject).orElseThrow();
         user.initializeStatus();
         return user;
     }
 
     @Transactional
-    public Long registerWithAgreements(String issuer, String subject, String email, String name, boolean marketing) {
-        userRepository.registerIfAbsent(issuer, subject, email, name);
+    public Long registerWithAgreements(String issuer, String subject, String email, String name, String webexUserId, boolean marketing) {
+        userRepository.registerIfAbsent(issuer, subject, email, name, webexUserId);
         User user = userRepository.findForSignup(issuer, subject).orElseThrow();
         user.initializeStatus();
 
