@@ -1,6 +1,11 @@
 # Webex 로그인 실행
 
-Webex Developer Portal에서 Integration을 등록하고 openid, email, profile 권한을 사용한다.
+Webex Developer Portal에서 Integration을 등록하고 openid, email, profile, spark:people_read 권한을 사용한다.
+Integration의 Scopes에 `spark:people_read`를 활성화해야 한다.
+로그인 성공 시 Webex 액세스 토큰으로 `/v1/people/me`를 조회해 응답의 `id`를 `users.webex_user_id`에 저장한다.
+OIDC의 `sub`와 People API의 `id`는 구분해서 저장하며, 신규 회원 INSERT 시 `webex_user_id`도 함께 저장한다.
+기존 회원은 `ON CONFLICT DO NOTHING`으로 갱신하지 않으므로, 이미 누락된 사용자 ID는 별도 보정이 필요하다.
+사용자 조회가 실패하면 로그인 실패 응답을 반환하고, 조회 후 Webex 토큰은 저장소에서 제거한다.
 Redirect URI는 http://localhost:8080/api/v1/auth/webex/callback 과 정확히 일치시킨다.
 
 ## 실행 설정

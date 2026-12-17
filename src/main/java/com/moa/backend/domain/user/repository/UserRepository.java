@@ -20,10 +20,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Modifying
     @Query(value = """
-            INSERT INTO users (webex_oidc_issuer, webex_oidc_sub, email, name, auth_provider, created_at, status)
-            VALUES (:issuer, :subject, :email, :name, 'WEBEX', CURRENT_TIMESTAMP, 'PENDING')
+            INSERT INTO users (webex_oidc_issuer, webex_oidc_sub, webex_user_id, email, name, auth_provider, created_at, status)
+            VALUES (:issuer, :subject, :webexUserId, :email, :name, 'WEBEX', CURRENT_TIMESTAMP, 'PENDING')
             ON CONFLICT (webex_oidc_issuer, webex_oidc_sub) DO NOTHING
             """, nativeQuery = true)
     int registerIfAbsent(@Param("issuer") String issuer, @Param("subject") String subject,
-                         @Param("email") String email, @Param("name") String name);
+                         @Param("email") String email, @Param("name") String name,
+                         @Param("webexUserId") String webexUserId);
 }

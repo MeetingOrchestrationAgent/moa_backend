@@ -21,7 +21,7 @@ public class AuthFacade {
 
         return ticketStore.consumeSignupTicket(request.getTicket(), sessionId, identity -> {
             Long userId = userService.registerWithAgreements(identity.getIssuer(), identity.getSubject(),
-                    identity.getEmail(), identity.getName(), request.getMarketing());
+                    identity.getEmail(), identity.getName(), identity.getWebexUserId(), request.getMarketing());
             return authService.issueAccessToken(userId, identity.getReturnTo());
         });
     }
