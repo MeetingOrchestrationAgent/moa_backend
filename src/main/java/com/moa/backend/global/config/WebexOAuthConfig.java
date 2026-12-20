@@ -40,14 +40,17 @@ public class WebexOAuthConfig {
                 return decoder;
             }
 
-            return token -> {
-                Jwt jwt = decoder.decode(token);
-                if (!WEBEX_ISSUERS.contains(jwt.getClaimAsString("iss"))) {
-                    throw new BadJwtException("Unrecognized Webex ID token issuer");
-                }
-                return jwt;
-            };
+            return token -> decodeWebexIdToken(decoder, token);
         };
+    }
+
+    private Jwt decodeWebexIdToken(JwtDecoder decoder, String token) {
+        Jwt jwt = decoder.decode(token);
+        if (!WEBEX_ISSUERS.contains(jwt.getClaimAsString("iss"))) {
+            throw new BadJwtException("Unrecognized Webex ID token issuer");
+        }
+
+        return jwt;
     }
 
     @Bean
