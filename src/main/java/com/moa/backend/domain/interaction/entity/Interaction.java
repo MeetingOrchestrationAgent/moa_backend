@@ -67,4 +67,31 @@ public class Interaction {
 
     @Column(name = "fail_reason", columnDefinition = "text")
     private String failReason;
+
+    public static Interaction question(UUID meetingId, Long participantId, String text) {
+        Interaction question = new Interaction();
+        question.meetingId = meetingId;
+        question.askedByParticipantId = participantId;
+        question.questionText = text;
+        question.questionStartedAt = Instant.now();
+        question.questionEndedAt = question.questionStartedAt;
+        question.channel = InteractionChannel.CHAT;
+        question.invocationType = InvocationType.CHAT;
+        question.answerText = "";
+        question.status = InteractionStatus.PROCESSING;
+        return question;
+    }
+
+    public void appendAnswer(String delta) {
+        if (responseStartedAt == null) {
+            responseStartedAt = Instant.now();
+        }
+        answerText += delta;
+    }
+
+    public void finish(InteractionStatus result, String reason) {
+        status = result;
+        failReason = reason;
+        responseEndedAt = Instant.now();
+    }
 }
