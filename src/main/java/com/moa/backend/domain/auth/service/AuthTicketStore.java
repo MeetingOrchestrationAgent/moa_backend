@@ -49,8 +49,6 @@ public class AuthTicketStore {
         String redirectPath = returnTo == null ? "" : returnTo;
         String value = userId + "\n" + redirectPath;
 
-        log.info("issue sessionId={}, ticket={}", sessionId, ticket);
-
         redisTemplate.opsForValue().set(key, value, authProperties.getTicketTtl());
         return ticket;
     }
