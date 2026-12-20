@@ -8,6 +8,11 @@ import org.springframework.http.HttpStatus;
 @RequiredArgsConstructor
 public enum ErrorCode {
 
+    INTERACTION_IN_PROGRESS(HttpStatus.CONFLICT, "INTERACTION_IN_PROGRESS", "회의에서 답변을 생성하고 있습니다."),
+    AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI_UNAVAILABLE", "AI 연결 설정을 확인해주세요."),
+
+    INTERACTION_NOT_FOUND(HttpStatus.NOT_FOUND, "INTERACTION_NOT_FOUND", "해당 회의의 문답을 찾을 수 없습니다."),
+
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "요청 형식이 올바르지 않습니다."),
     REQUIRED_AGREEMENT_MISSING(HttpStatus.BAD_REQUEST, "REQUIRED_AGREEMENT_MISSING", "필수 약관에 동의해야 합니다."),
     INVALID_INVITE_CODE(HttpStatus.BAD_REQUEST, "INVALID_INVITE_CODE", "유효하지 않은 초대 코드입니다."),

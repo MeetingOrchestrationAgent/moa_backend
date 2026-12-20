@@ -11,9 +11,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/meetings/{meetingId}/transcripts")
-public class TranscriptController {
+public class TranscriptController implements TranscriptApi {
 
     @GetMapping
+    @Override
     public ResponseEntity<Void> listSegments(
             @PathVariable UUID meetingId,
             @RequestParam(defaultValue = "0") int afterSeq,

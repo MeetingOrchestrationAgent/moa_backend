@@ -11,9 +11,10 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/internal/v1/meetings/{meetingId}/agent-events")
-public class AgentEventController {
+public class AgentEventController implements AgentEventApi {
 
     @PostMapping
+    @Override
     public ResponseEntity<Void> receiveEvent(@PathVariable UUID meetingId) {
         return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
     }
