@@ -10,16 +10,6 @@ import java.util.UUID;
 @RequestMapping("/api/v1")
 public class MeetingController {
 
-    @PostMapping("/projects/{projectId}/meetings")
-    public ResponseEntity<Void> registerMeeting(@PathVariable Long projectId) {
-        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
-    }
-
-    @GetMapping("/projects/{projectId}/meetings")
-    public ResponseEntity<Void> listMeetings(@PathVariable Long projectId, @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int size, @RequestParam(required = false) String meetingStatus) {
-        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
-    }
-
     @GetMapping("/meetings/{meetingId}")
     public ResponseEntity<Void> getMeeting(@PathVariable UUID meetingId) {
         return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();

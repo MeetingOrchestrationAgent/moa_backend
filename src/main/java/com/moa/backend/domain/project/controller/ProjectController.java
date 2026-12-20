@@ -33,6 +33,18 @@ public class ProjectController {
         return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
     }
 
+    @PostMapping("/{projectId}/meetings")
+    public ResponseEntity<Void> registerMeeting(@PathVariable Long projectId) {
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+    }
+
+    @GetMapping("/{projectId}/meetings")
+    public ResponseEntity<Void> listMeetings(@PathVariable Long projectId,
+            @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String meetingStatus) {
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+    }
+
     @GetMapping("/{projectId}/members")
     public ResponseEntity<Void> listMembers(@PathVariable Long projectId, @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
