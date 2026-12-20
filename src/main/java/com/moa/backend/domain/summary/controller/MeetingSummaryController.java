@@ -10,9 +10,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/meetings/{meetingId}/summary")
-public class MeetingSummaryController {
+public class MeetingSummaryController implements MeetingSummaryApi {
 
     @GetMapping
+    @Override
     public ResponseEntity<Void> getSummary(@PathVariable UUID meetingId) {
         return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
     }

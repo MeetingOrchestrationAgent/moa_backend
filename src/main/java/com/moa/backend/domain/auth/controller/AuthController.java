@@ -6,7 +6,6 @@ import com.moa.backend.domain.auth.dto.request.LoginRequest;
 import com.moa.backend.domain.auth.dto.request.SignupRequest;
 import com.moa.backend.global.exception.CustomException;
 import com.moa.backend.global.exception.ErrorCode;
-import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -20,11 +19,12 @@ import org.springframework.web.util.UriComponentsBuilder;
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
-public class AuthController {
+public class AuthController implements AuthApi {
 
     private final AuthFacade authFacade;
 
     @GetMapping("/webex/start")
+    @Override
     public ResponseEntity<Void> startWebexLogin(@RequestParam(required = false) String inviteCode) {
         UriComponentsBuilder location = UriComponentsBuilder.fromPath("/oauth2/authorization/webex");
 
@@ -39,13 +39,14 @@ public class AuthController {
     }
 
     @GetMapping("/webex/callback")
-    @Operation(description = "Spring Security OIDC 필터가 코드 교환과 ID 토큰 검증 후 프론트엔드로 이동합니다.")
+    @Override
     public void handleWebexCallback(@RequestParam String code, @RequestParam String state) {
         // 정상 콜백은 Controller 앞의 OAuth2LoginAuthenticationFilter에서 처리된다.
         throw new CustomException(ErrorCode.INVALID_OAUTH_CALLBACK);
     }
 
     @PostMapping("/signup")
+    @Override
     public ResponseEntity<TokenResponse> signup(HttpServletRequest request, @RequestBody SignupRequest signupRequest) {
         HttpSession session = request.getSession(false);
         TokenResponse response = authFacade.signup(signupRequest, session == null ? null : session.getId());
@@ -61,6 +62,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
+    @Override
     public ResponseEntity<TokenResponse> login(HttpServletRequest request, @RequestBody LoginRequest loginRequest) {
         HttpSession session = request.getSession(false);
         TokenResponse response = authFacade.login(loginRequest, session == null ? null : session.getId());
