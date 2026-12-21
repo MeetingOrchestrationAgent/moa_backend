@@ -18,15 +18,6 @@ public final class UserResponse {
     @Schema(description = "회원 이름")
     private final String name;
 
-    @Schema(
-            description = """
-                회원 닉네임입니다
-
-                - 설정 전에는 `null`입니다.
-                """
-    )
-    private final String nickname;
-
     @Schema(description = "회원 이메일 주소")
     private final String email;
 
@@ -55,7 +46,6 @@ public final class UserResponse {
         return UserResponse.builder()
                 .userId(user.getId())
                 .name(user.getName())
-                .nickname(user.getNickname())
                 .email(user.getEmail())
                 .authProvider(user.getAuthProvider())
                 .createdAt(user.getCreatedAt())

@@ -32,9 +32,6 @@ public class User {
     @Column(name = "email")
     private String email;
 
-    @Column(name = "nickname", length = 100)
-    private String nickname;
-
     @Column(name = "name", length = 100)
     private String name;
 
