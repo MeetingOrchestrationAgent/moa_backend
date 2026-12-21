@@ -22,9 +22,9 @@ public interface AuthApi {
     @Operation(
             summary = "Webex 로그인 결과 수신",
             description = """
-                - Webex가 로그인 결과를 보내는 주소입니다.
-                - 인증이 끝나면 브라우저가 서비스 화면으로 이동합니다.
-                """
+                    - Webex가 로그인 결과를 보내는 주소입니다.
+                    - 인증이 끝나면 브라우저가 서비스 화면으로 이동합니다.
+                    """
     )
     @ApiResponse(responseCode = "302", description = "다음 화면으로 이동")
     void handleWebexCallback(String code, String state);

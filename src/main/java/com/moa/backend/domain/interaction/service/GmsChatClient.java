@@ -1,17 +1,5 @@
 package com.moa.backend.domain.interaction.service;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Consumer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -19,6 +7,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.*;
+import java.util.function.Consumer;
 
 @Component
 public class GmsChatClient {
@@ -85,8 +82,10 @@ public class GmsChatClient {
                                 if (!pending.isEmpty()) onText.accept(pending.toString());
                                 return sources(event.path("response").path("output"));
                             }
-                            case "error", "response.failed", "response.incomplete" -> throw new IOException("GMS 응답 실패");
-                            default -> { }
+                            case "error", "response.failed", "response.incomplete" ->
+                                    throw new IOException("GMS 응답 실패");
+                            default -> {
+                            }
                         }
                     }
                     throw new IOException("GMS 응답이 완료되기 전에 연결이 종료되었습니다.");

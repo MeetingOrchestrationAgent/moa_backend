@@ -3,8 +3,9 @@ package com.moa.backend.domain.summary.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+
+import java.util.UUID;
 
 @Tag(name = "회의 요약 (Meeting Summary)")
 public interface MeetingSummaryApi {

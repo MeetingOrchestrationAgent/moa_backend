@@ -12,10 +12,10 @@ public record QuestionRequest(
         String questionText,
         @Schema(
                 description = """
-                    이 API는 `CHAT`만 지원합니다
+                        이 API는 `CHAT`만 지원합니다
 
-                    - 생략하면 `CHAT`을 사용합니다.
-                    """
+                        - 생략하면 `CHAT`을 사용합니다.
+                        """
         )
         InteractionChannel channel) {
 }

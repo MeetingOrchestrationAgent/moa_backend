@@ -8,6 +8,13 @@ import org.springframework.http.HttpStatus;
 @RequiredArgsConstructor
 public enum ErrorCode {
 
+    PROJECT_NOT_FOUND(HttpStatus.NOT_FOUND, "PROJECT_NOT_FOUND", "프로젝트를 찾을 수 없습니다."),
+    MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "MEMBER_NOT_FOUND", "활성 프로젝트 멤버를 찾을 수 없습니다."),
+    MEMBER_USER_NOT_FOUND(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "가입된 사용자를 찾을 수 없습니다."),
+    MEMBER_ALREADY_EXISTS(HttpStatus.CONFLICT, "MEMBER_ALREADY_EXISTS", "이미 참여 중인 멤버입니다."),
+    MEMBER_EMAIL_AMBIGUOUS(HttpStatus.CONFLICT, "MEMBER_EMAIL_AMBIGUOUS", "이메일과 일치하는 가입 계정이 여러 개입니다."),
+    CANNOT_REMOVE_OWNER(HttpStatus.CONFLICT, "CANNOT_REMOVE_OWNER", "프로젝트 소유자를 제외할 수 없습니다."),
+
     INTERACTION_IN_PROGRESS(HttpStatus.CONFLICT, "INTERACTION_IN_PROGRESS", "회의에서 답변을 생성하고 있습니다."),
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI_UNAVAILABLE", "AI 연결 설정을 확인해주세요."),
 

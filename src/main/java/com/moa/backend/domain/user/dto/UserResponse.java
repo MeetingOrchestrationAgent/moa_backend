@@ -1,8 +1,8 @@
 package com.moa.backend.domain.user.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.moa.backend.domain.user.entity.User;
 import com.moa.backend.domain.user.enums.AuthProvider;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -18,24 +18,15 @@ public final class UserResponse {
     @Schema(description = "회원 이름")
     private final String name;
 
-    @Schema(
-            description = """
-                회원 닉네임입니다
-
-                - 설정 전에는 `null`입니다.
-                """
-    )
-    private final String nickname;
-
     @Schema(description = "회원 이메일 주소")
     private final String email;
 
     @Schema(
             description = """
-                로그인 제공자입니다.
+                    로그인 제공자입니다.
 
-                - `WEBEX`: Webex 계정
-                """
+                    - `WEBEX`: Webex 계정
+                    """
     )
     private final AuthProvider authProvider;
 
@@ -44,10 +35,10 @@ public final class UserResponse {
 
     @Schema(
             description = """
-                필수 약관에 동의한 시각입니다
+                    필수 약관에 동의한 시각입니다
 
-                - 동의 전에는 `null`입니다.
-                """
+                    - 동의 전에는 `null`입니다.
+                    """
     )
     private final Instant termsAgreedAt;
 
@@ -55,7 +46,6 @@ public final class UserResponse {
         return UserResponse.builder()
                 .userId(user.getId())
                 .name(user.getName())
-                .nickname(user.getNickname())
                 .email(user.getEmail())
                 .authProvider(user.getAuthProvider())
                 .createdAt(user.getCreatedAt())

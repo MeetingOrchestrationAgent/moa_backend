@@ -3,8 +3,9 @@ package com.moa.backend.domain.meeting.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+
+import java.util.UUID;
 
 @Tag(name = "에이전트 내부 연동 (Agent Internal)")
 public interface AgentEventApi {

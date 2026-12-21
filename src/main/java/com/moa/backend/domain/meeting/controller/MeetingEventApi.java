@@ -7,9 +7,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
 import java.io.IOException;
 import java.util.UUID;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Tag(name = "회의 이벤트 (Event)")
 public interface MeetingEventApi {
@@ -17,19 +18,19 @@ public interface MeetingEventApi {
     @Operation(
             summary = "회의 실시간 이벤트 구독",
             description = """
-                회의 참가자는 연결 직후 `READY`를 수신합니다.
+                    회의 참가자는 연결 직후 `READY`를 수신합니다.
 
-                - `INTERACTION_CREATED`: 질문 등록
-                - `AI_CHUNK`: 답변 조각
-                - `AI_DONE`: 답변 완료 및 출처
-                - `INTERACTION_FAILED`: 답변 생성 실패
-                - `INTERACTION_CANCELED`: 답변 생성 중단
+                    - `INTERACTION_CREATED`: 질문 등록
+                    - `AI_CHUNK`: 답변 조각
+                    - `AI_DONE`: 답변 완료 및 출처
+                    - `INTERACTION_FAILED`: 답변 생성 실패
+                    - `INTERACTION_CANCELED`: 답변 생성 중단
 
-                ```text
-                event: AI_CHUNK
-                data: {"interactionId":101,"offset":0,"delta":"이번 회의에서 "}
-                ```
-                """
+                    ```text
+                    event: AI_CHUNK
+                    data: {"interactionId":101,"offset":0,"delta":"이번 회의에서 "}
+                    ```
+                    """
     )
     @ApiResponse(
             responseCode = "200",
@@ -37,5 +38,5 @@ public interface MeetingEventApi {
             content = @Content(mediaType = "text/event-stream", schema = @Schema(type = "string"))
     )
     SseEmitter subscribe(@Parameter(hidden = true) Long userId, UUID meetingId,
-            HttpServletResponse response) throws IOException;
+                         HttpServletResponse response) throws IOException;
 }

@@ -1,13 +1,13 @@
 package com.moa.backend.domain.interaction.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.moa.backend.domain.interaction.entity.Interaction;
 import com.moa.backend.domain.interaction.enums.InteractionStatus;
-import java.time.Instant;
-
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
+
+import java.time.Instant;
 
 @Getter
 @Builder
@@ -25,24 +25,24 @@ public class InteractionResponse {
 
     @Schema(
             description = """
-                현재까지 저장된 답변
+                    현재까지 저장된 답변
 
-                - 접수: 빈 문자열
-                - 실패 또는 중단: 마지막으로 저장된 답변
-                """
+                    - 접수: 빈 문자열
+                    - 실패 또는 중단: 마지막으로 저장된 답변
+                    """
     )
     private final String answerText;
 
     @Schema(
             description = """
-                답변 상태
+                    답변 상태
 
-                - `COLLECTING`: 질문 수집 중
-                - `PROCESSING`: 답변 생성 중
-                - `COMPLETED`: 완료
-                - `CANCELLED`: 중단됨
-                - `FAILED`: 실패
-                """
+                    - `COLLECTING`: 질문 수집 중
+                    - `PROCESSING`: 답변 생성 중
+                    - `COMPLETED`: 완료
+                    - `CANCELLED`: 중단됨
+                    - `FAILED`: 실패
+                    """
     )
     private final InteractionStatus status;
 

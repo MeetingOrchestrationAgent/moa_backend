@@ -1,8 +1,8 @@
 package com.moa.backend.domain.auth.dto.response;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.moa.backend.domain.user.dto.UserResponse;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
@@ -28,10 +28,10 @@ public final class TokenResponse {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @Schema(
             description = """
-                인증 후 돌아갈 경로입니다
+                    인증 후 돌아갈 경로입니다
 
-                - 값이 없으면 응답에서 생략합니다.
-                """
+                    - 값이 없으면 응답에서 생략합니다.
+                    """
     )
     private final String returnTo;
 }

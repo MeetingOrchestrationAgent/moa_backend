@@ -1,7 +1,7 @@
 package com.moa.backend.domain.auth.dto.request;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.moa.backend.domain.user.dto.AgreementRequest;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 
 @Getter

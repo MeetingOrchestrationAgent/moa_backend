@@ -1,9 +1,10 @@
 package com.moa.backend.global.exception;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.util.UUID;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+
+import java.util.UUID;
 
 @Getter
 @RequiredArgsConstructor
