@@ -1,9 +1,9 @@
 package com.moa.backend.domain.auth.service;
 
 import com.moa.backend.domain.auth.dto.LoginTicket;
-import com.moa.backend.domain.auth.dto.response.TokenResponse;
 import com.moa.backend.domain.auth.dto.request.LoginRequest;
 import com.moa.backend.domain.auth.dto.request.SignupRequest;
+import com.moa.backend.domain.auth.dto.response.TokenResponse;
 import com.moa.backend.domain.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

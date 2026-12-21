@@ -3,14 +3,13 @@ package com.moa.backend.domain.user.service;
 import com.moa.backend.domain.user.dto.AgreementRequest;
 import com.moa.backend.domain.user.dto.UserResponse;
 import com.moa.backend.domain.user.entity.User;
+import com.moa.backend.domain.user.enums.UserStatus;
 import com.moa.backend.domain.user.repository.UserRepository;
 import com.moa.backend.global.exception.CustomException;
 import com.moa.backend.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import com.moa.backend.domain.user.enums.UserStatus;
 
 @Service
 @Transactional(readOnly = true)

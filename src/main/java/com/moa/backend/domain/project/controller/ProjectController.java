@@ -1,13 +1,6 @@
 package com.moa.backend.domain.project.controller;
 
-import com.moa.backend.domain.project.dto.AddMemberRequest;
-import com.moa.backend.domain.project.dto.ChangeRoleRequest;
-import com.moa.backend.domain.project.dto.MemberListResponse;
-import com.moa.backend.domain.project.dto.MemberRegistrationResult;
-import com.moa.backend.domain.project.dto.MemberResponse;
-import com.moa.backend.domain.project.dto.ProjectListResponse;
-import com.moa.backend.domain.project.dto.ProjectNameRequest;
-import com.moa.backend.domain.project.dto.ProjectResponse;
+import com.moa.backend.domain.project.dto.*;
 import com.moa.backend.domain.project.service.ProjectMemberService;
 import com.moa.backend.domain.project.service.ProjectService;
 import lombok.RequiredArgsConstructor;
@@ -76,8 +69,8 @@ public class ProjectController implements ProjectApi {
     @GetMapping("/{projectId}/meetings")
     @Override
     public ResponseEntity<Void> listMeetings(@PathVariable Long projectId,
-            @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String meetingStatus) {
+                                             @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int size,
+                                             @RequestParam(required = false) String meetingStatus) {
         return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
     }
 

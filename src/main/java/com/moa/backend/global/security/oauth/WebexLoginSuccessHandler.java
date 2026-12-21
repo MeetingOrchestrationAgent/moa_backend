@@ -1,9 +1,11 @@
 package com.moa.backend.global.security.oauth;
 
-import com.moa.backend.global.config.AuthProperties;
 import com.moa.backend.domain.auth.dto.WebexUserInfo;
 import com.moa.backend.domain.auth.service.AuthService;
+import com.moa.backend.domain.user.entity.User;
+import com.moa.backend.domain.user.enums.UserStatus;
 import com.moa.backend.domain.user.service.UserService;
+import com.moa.backend.global.config.AuthProperties;
 import com.moa.backend.global.exception.ErrorCode;
 import com.moa.backend.global.security.SecurityErrorWriter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,17 +13,15 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
-import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
-import com.moa.backend.domain.user.entity.User;
-import com.moa.backend.domain.user.enums.UserStatus;
 
 @Component
 @RequiredArgsConstructor

@@ -1,22 +1,30 @@
 package com.moa.backend.domain.interaction.service;
 
 import com.moa.backend.domain.interaction.dto.InteractionResponse;
-import com.moa.backend.domain.interaction.entity.*;
-import com.moa.backend.domain.interaction.enums.*;
-import com.moa.backend.domain.interaction.repository.*;
+import com.moa.backend.domain.interaction.entity.Interaction;
+import com.moa.backend.domain.interaction.entity.InteractionEvidence;
+import com.moa.backend.domain.interaction.enums.InteractionChannel;
+import com.moa.backend.domain.interaction.enums.InteractionStatus;
+import com.moa.backend.domain.interaction.repository.InteractionEvidenceRepository;
+import com.moa.backend.domain.interaction.repository.InteractionRepository;
 import com.moa.backend.domain.meeting.entity.Participant;
 import com.moa.backend.domain.meeting.enums.ParticipantRole;
-import com.moa.backend.domain.meeting.repository.*;
+import com.moa.backend.domain.meeting.repository.MeetingRepository;
 import com.moa.backend.domain.meeting.service.MeetingEvents;
 import com.moa.backend.domain.meeting.service.ParticipantService;
-import com.moa.backend.global.exception.*;
-import java.time.Instant;
-import java.util.*;
-import java.util.concurrent.CancellationException;
+import com.moa.backend.global.exception.CustomException;
+import com.moa.backend.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
 
 @Service
 @RequiredArgsConstructor

@@ -4,8 +4,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+
+import java.util.UUID;
 
 @Tag(name = "회의 전사 (Transcript)")
 public interface TranscriptApi {
@@ -16,5 +17,5 @@ public interface TranscriptApi {
     )
     @ApiResponse(responseCode = "501", description = "구현 예정")
     ResponseEntity<Void> listSegments(UUID meetingId,
-            @Parameter(description = "이 번호 다음 발언부터 조회합니다.") int afterSeq, int size);
+                                      @Parameter(description = "이 번호 다음 발언부터 조회합니다.") int afterSeq, int size);
 }

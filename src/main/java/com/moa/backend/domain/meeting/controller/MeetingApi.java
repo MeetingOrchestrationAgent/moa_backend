@@ -4,8 +4,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+
+import java.util.UUID;
 
 @Tag(name = "회의 (Meeting)")
 public interface MeetingApi {
@@ -37,7 +38,7 @@ public interface MeetingApi {
     )
     @ApiResponse(responseCode = "501", description = "구현 예정")
     ResponseEntity<Void> listParticipants(UUID meetingId,
-            @Parameter(description = "다음 페이지의 시작 위치") String cursor, int size);
+                                          @Parameter(description = "다음 페이지의 시작 위치") String cursor, int size);
 
     @Operation(
             summary = "회의 종료",

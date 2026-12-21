@@ -42,7 +42,7 @@ public class ProjectMember {
     }
 
     public void changeRole(ProjectRole newRole) {
-        if (role == ProjectRole.OWNER ||newRole != ProjectRole.MEMBER) {
+        if (role == ProjectRole.OWNER || newRole != ProjectRole.MEMBER) {
             throw new CustomException(ErrorCode.INVALID_REQUEST);
         }
 

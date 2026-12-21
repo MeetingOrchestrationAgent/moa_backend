@@ -6,9 +6,10 @@ import com.moa.backend.domain.project.entity.ProjectMemberId;
 import com.moa.backend.domain.project.repository.ProjectMemberRepository;
 import com.moa.backend.global.exception.CustomException;
 import com.moa.backend.global.exception.ErrorCode;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor

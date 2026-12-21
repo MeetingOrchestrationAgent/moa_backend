@@ -1,7 +1,7 @@
 package com.moa.backend.domain.interaction.entity;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.moa.backend.domain.interaction.enums.EvidenceSourceType;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -27,13 +27,13 @@ public class InteractionEvidence {
     @Column(name = "source_type", length = 30)
     @Schema(
             description = """
-                출처 유형
+                    출처 유형
 
-                - `EXTERNAL`: 외부 웹 자료
-                - `SUMMARY`: 회의 요약
-                - `DOCUMENT`: 문서
-                - `TRANSCRIPT`: 회의 발언 기록
-                """
+                    - `EXTERNAL`: 외부 웹 자료
+                    - `SUMMARY`: 회의 요약
+                    - `DOCUMENT`: 문서
+                    - `TRANSCRIPT`: 회의 발언 기록
+                    """
     )
     private EvidenceSourceType sourceType;
 
@@ -41,20 +41,20 @@ public class InteractionEvidence {
     @Column(name = "source_id")
     @Schema(
             description = """
-                참조 자료의 ID입니다
+                    참조 자료의 ID입니다
 
-                - 외부 웹 자료이면 `null`입니다.
-                """
+                    - 외부 웹 자료이면 `null`입니다.
+                    """
     )
     private Long sourceId;
 
     @Column(name = "source_url", columnDefinition = "text")
     @Schema(
             description = """
-                참고한 웹 주소입니다
+                    참고한 웹 주소입니다
 
-                - 웹 주소가 없으면 `null`입니다.
-                """
+                    - 웹 주소가 없으면 `null`입니다.
+                    """
     )
     private String sourceUrl;
 
