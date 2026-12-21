@@ -24,9 +24,23 @@ public class Project {
     @Column(name = "name", length = 100)
     private String name;
 
+    // users.id 참조
+    @Column(name = "owner_user_id")
+    private Long ownerUserId;
+
     @Column(name = "created_at")
     private Instant createdAt;
 
     @Column(name = "ended_at")
     private Instant endedAt;
+
+    public Project(String name, Long ownerUserId) {
+        this.name = name;
+        this.ownerUserId = ownerUserId;
+        this.createdAt = Instant.now();
+    }
+
+    public void rename(String name) {
+        this.name = name;
+    }
 }

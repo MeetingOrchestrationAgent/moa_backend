@@ -31,6 +31,6 @@ public class MeetingEventController implements MeetingEventApi {
         response.setHeader("Cache-Control", "no-store");
         response.setHeader("X-Accel-Buffering", "no");
 
-        return meetingEvents.subscribe(meetingId);
+        return meetingEvents.subscribe(meetingId, userId);
     }
 }
