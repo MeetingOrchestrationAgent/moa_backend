@@ -16,7 +16,7 @@ Spring Boot와 내부 WebSocket으로 오디오를 교환한다.
   DB `bigint`를 JSON 문자열로 전달한다. `seq`와 `size`는 정수다. 시간은 UTC ISO 8601 문자열이다.
 - 요청 표의 `?`는 생략 가능, 응답 스키마의 `?`는 키를 유지하면서 값이 `null`일 수 있다는 뜻이다. 나머지 필드는 필수다. 본문이 없는 요청은 표에 `없음`으로 표시한다.
 - 목록은 `{items, nextCursor}` 구조다. `cursor`는 서버가 발급한 불투명 문자열이고 `size`는 기본 20, 최대 100이다. 다음 페이지가 없으면 `nextCursor=null`이다.
-- 프로젝트 역할은 `OWNER / ADMIN / MEMBER`, 회의 역할은 `HOST / PARTICIPANT`를 초안으로 사용한다. 회의 관리자는 검증된 해당 회의의 `HOST`로 가정한다. 프로젝트 소속과
+- 프로젝트 역할은 `OWNER / ADMIN / MEMBER`, 회의 역할은 `HOST / ADMIN / ATTENDEE`다. 회의 역할 변경과 종료는 해당 회의의 `HOST`만 가능하다. 프로젝트 소속과
   회의 참가·호스트 권한은 서버가 검증하며 사용자 요청의 역할 값으로 회의 권한을 부여하지 않는다. 회의 데이터는 해당 프로젝트의 현재 멤버이면서 회의 참가 기록이 있는 사람에게 제공한다.
 - `201`은 새 리소스 생성, `202`는 비동기 처리 접수다. 클라이언트는 최종 상태를 조회하거나 이벤트로 받는다. 실패 응답은 `{code, message, requestId}`다. 아래 상태값과 운영 정책은
   ERD의 코드·제약이 확정되기 전 적용할 설계안이다.
@@ -105,8 +105,7 @@ U01.–U03.은 서버 주도 Authorization Code + PKCE 설계안이다. 서버�
 
 | ID                                        | Method · URL                            | 비고                            | Request body 및 Query                   | Response body                   | 호출 방향                         | 권한      | 성공  |
 |-------------------------------------------|-----------------------------------------|-------------------------------|----------------------------------------|---------------------------------|-------------------------------|---------|-----|
-| A01.                                      | `POST /projects/{projectId}/meetings`   | • 프로젝트에 회의 추가                 
- • 실제 Webex 회의를 프로젝트에 등록하고 호스트 참가 기록을 만든다. | `webexMeetingRef, title`                | `Meeting`                     | React 프론트(브라우저) → Spring Boot          | 프로젝트 멤버 + 해당 Webex 호스트 검증       | 201                           |
+| A01. | `POST /projects/{projectId}/meetings` | 프론트가 전달한 Webex 회의를 프로젝트에 연결하고 로그인한 등록자를 MOA 회의의 HOST로 기록한다. | `webexMeetingId, title, webexJoinUrl?` | `Meeting` | React 프론트(브라우저) → Spring Boot | 활성 프로젝트 멤버 | 201 |
 | A10.                                      | `GET /projects/{projectId}/meetings`    | 내 참가 기록이 있는 프로젝트 회의 목록을 조회한다. | Query `cursor?, size?, meetingStatus?` | `items: Meeting[], nextCursor?` | React 프론트(브라우저) → Spring Boot | 프로젝트 멤버 | 200 |
 | A02.                                      | `GET /meetings/{meetingId}`             | DB 회의 정보와 현재 연결 상태를 조회한다.     | 없음                                     | `MeetingDetail`                 | React 프론트(브라우저) → Spring Boot | 회의 참가자  | 200 |
 | A04.                                      | `POST /meetings/{meetingId}/agent/join` | ***• AI 선수 입장***              
@@ -115,11 +114,9 @@ U01.–U03.은 서버 주도 Authorization Code + PKCE 설계안이다. 서버�
 이미 연결된 경우 200을 반환한다. | 없음 | `meetingId, agentStatus` | React 프론트(브라우저) → Spring Boot | 회의 관리자 | 202 / 200 |
 | A07. | `GET /meetings/{meetingId}/participants` | 회의 참여자 목록 조회 |
 Query `cursor?, size?` | `items: Participant[], nextCursor?` | React 프론트(브라우저) → Spring Boot | 회의 참가자 | 200 |
-| A09. | `POST /meetings/{meetingId}/end` | • 회의 종류
-• MOA의 수집을 종료하고 AI 퇴장 및 요약 처리를 시작한다. 종료 중 202, 종료 완료 후 200을 반환한다. |
-없음 | `meetingId, meetingStatus, endedAt?, rawTranscriptDeleteAt?` | React 프론트(브라우저) → Spring Boot | 회의 관리자 | 202 / 200 |
-| A11. | `POST /meetings/{meetingId}/events-ticket` | 실시간 이벤트 구독용 일회성 티켓을 발급한다. | 없음 | `ticket, expiresAt` | React 프론트(
-브라우저) → Spring Boot | 현재 회의 참석자 | 201 |
+| A21. | `POST /meetings/{meetingId}/participants/me` | MOA 참가를 등록한다. 신규 참가자의 역할은 `ATTENDEE`이며 재요청 시 기존 기록과 역할을 반환한다. | 없음 | `Participant` | React 프론트(브라우저) → Spring Boot | 활성 프로젝트 멤버 | 200 |
+| A22. | `PATCH /meetings/{meetingId}/participants/{participantId}/role` | 같은 회의의 활성 참가자 역할을 변경한다. | `{role}` (`ADMIN` 또는 `ATTENDEE`) | `Participant` | React 프론트(브라우저) → Spring Boot | 활성 프로젝트 멤버인 회의 `HOST` | 200 |
+| A09. | `POST /meetings/{meetingId}/end` | MOA 회의를 `COMPLETED`로 변경하고 종료 시각과 전사 삭제 예정일을 저장한다. 다시 호출하면 저장된 종료 정보를 반환한다. | 없음 | `meetingId, meetingStatus, endedAt?, rawTranscriptDeleteAt?` | React 프론트(브라우저) → Spring Boot | 활성 프로젝트 멤버인 회의 `HOST` | 200 |
 | I01. | `POST /api/v1/meetings/{meetingId}/invites` | 공유용 MOA 초대 링크를 발급한다. 초대 링크 복사 버튼은 inviteUrl을 복사한다. | Path
 meetingId (UUID). 본문 없음. | `{inviteUrl, expiresAt}` | React → Spring Boot | 프로젝트 소유자 또는 회의 관리자 | 201 |
 | I02. | `GET /join/{inviteCode}` | • 프로젝트 멤버 유무 확인
@@ -178,24 +175,24 @@ meetingId (UUID). 본문 없음. | `{inviteUrl, expiresAt}` | React → Spring B
         API->>API: 초대 만료 · 회의 상태 · 프로젝트 멤버십 재확인
     
         alt 검증 성공
-            API-->>React: 200 { meetingId, webexJoinUrl } (캐시 금지)
+            API-->>React: 200 { projectMember=true, meetingId, webexJoinUrl } (캐시 금지)
             React->>User: webexJoinUrl로 브라우저 이동
             User->>Meet: Webex 회의 입장
     
             %% 4. 회의 진입 후
             Meet->>EA: Embedded App 열림
             EA->>EA: MOA 인증 상태 확인
-            EA->>API: A03. GET /meetings/by-webex?webexMeetingRef=...
-            API->>API: 실제 Webex 참석 여부 검증
-            API-->>EA: 200 MeetingDetail
+            EA->>API: A21. POST /meetings/{meetingId}/participants/me
+            API-->>EA: 200 Participant
         else 인증 없음 · 토큰 만료
             API-->>React: 401 UNAUTHENTICATED → 로그인 흐름으로
         else 프로젝트 멤버 아님
-            API-->>React: 403 NOT_PROJECT_MEMBER
+            API-->>React: 200 { projectMember=false, joinRequestStatus }
+            React->>API: 참여 요청 버튼 클릭 시 I04. POST /meeting-invites/{inviteCode}/join-requests
         else 초대 코드 없음
-            API-->>React: 404 INVITE_NOT_FOUND
+            API-->>React: 404 MEETING_INVITE_NOT_FOUND
         else 초대 만료 또는 회의 종료
-            API-->>React: 410 INVITE_EXPIRED / MEETING_ENDED
+            API-->>React: 410 MEETING_INVITE_EXPIRED / 409 MEETING_ALREADY_ENDED
         end
     ```
 
@@ -221,21 +218,34 @@ React 프론트(브라우저) → Spring Boot | 로그인 완료 사용자 | 200
 • **로그인 상태:** I03.을 호출하고, 검증에 성공하면 `webexJoinUrl`로 브라우저를 이동시킨다.
 • **미로그인 또는 토큰 만료:** MOA 로그인 화면을 표시하고 U01.에 `inviteCode`를 전달해 Webex 인증을 시작한다. U02. → U03. 후 `/join/{inviteCode}`로 돌아와
 I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTML) | 사용자 브라우저 → React 웹 호스트 | 공개 | 200 |
+| I03. | `GET /api/v1/meeting-invites/{inviteCode}` | 유효한 초대의 프로젝트 멤버십과 본인의 참여 요청 상태를 확인한다. Webex 주소와 회의 ID는 활성 멤버에게만 반환한다. | 없음 | `{projectMember, meetingId?, webexJoinUrl?, joinRequestStatus?}` | React → Spring Boot | 인증 사용자 | 200 |
+| I04. | `POST /api/v1/meeting-invites/{inviteCode}/join-requests` | 비멤버가 참여를 요청한다. 대기·거절된 요청이 있으면 그 요청을 반환한다. | 없음 | `ProjectJoinRequest` | React → Spring Boot | 인증 사용자 | 200 |
+| I05. | `GET /api/v1/projects/{projectId}/join-requests` | 승인 대기 중인(`PENDING`) 참여 요청만 조회한다. | 없음 | `ProjectJoinRequest[]` | React → Spring Boot | 프로젝트 OWNER | 200 |
+| I06. | `PATCH /api/v1/projects/{projectId}/join-requests/{requestId}` | 참여 요청을 판정하고 승인 시 멤버십을 함께 저장한다. 이미 처리한 요청에 같은 결정을 다시 보내면 기존 결과를 반환한다. | `{status}` (`APPROVED` 또는 `REJECTED`) | `ProjectJoinRequest` | React → Spring Boot | 프로젝트 OWNER | 200 |
 
-`Meeting` = `meetingId, projectId, webexMeetingId, title, meetingStatus, agentStatus, startedAt?, endedAt?, rawTranscriptDeleteAt?`
+`ProjectJoinRequest` = `requestId, userId, name, email, status, requestedAt`.
+
+- 초대 링크는 발급 후 24시간 동안 사용할 수 있다. 회의 종료 시 `409 MEETING_ALREADY_ENDED`, 링크 만료 시 `410 MEETING_INVITE_EXPIRED`를 반환한다.
+- 회원가입 여부는 Webex OAuth 콜백의 `status=LOGIN` 또는 `status=SIGNUP`으로 구분한다. 실제 티켓 교환 경로는 `POST /api/v1/auth/login`과 `POST /api/v1/auth/signup`이며 요청의 공통 필드는 `ticket`이다. 성공 시 받은 `returnTo`로 이동한다.
+- 참여 요청은 프로젝트 단위다. 요청을 접수한 회의가 종료되더라도 OWNER는 프로젝트 참여 요청을 승인할 수 있다. 회의 입장 시에는 초대 유효성과 회의 상태를 다시 확인한다.
+
+`Meeting` = `meetingId, projectId, webexMeetingId, webexJoinUrl?, title, meetingStatus, agentStatus, startedAt?, endedAt?, rawTranscriptDeleteAt?`
 
 `MeetingDetail` = `Meeting`의 모든
-필드 + `myParticipantId, myRole, collectionStatus, myConsent, consentSatisfied, activeInteraction?, lastEventSequence?`. `activeInteraction`
-은 `{interactionId, status}`로 제한한다.
+필드 + `myParticipantId, myRole, collectionStatus, myConsent, consentSatisfied`.
 
 `Participant` = `participantId, userId, name?, role, isPresent` (`isPresent`는 상태를 재확인 중이면 `null`).
 
-- A01.의 `webexMeetingRef`는 Embedded Apps SDK에서 읽은 회의 컨텍스트 식별값이다. 서버가 매핑과 호스트 권한을 확인한 뒤 정규화한 `webexMeetingId`를 저장한다. 동일
-  외부 회의의 중복 등록은 DB 유니크 제약으로 막고, 권한 있는 동일 프로젝트 요청에는 `409 MEETING_EXISTS`와 기존 `meetingId`를 반환한다. 다른 프로젝트 정보는 노출하지 않는다.
+- A21.은 로그인 사용자와 활성 프로젝트 멤버 여부를 확인해 MOA 참가 기록을 저장한다. 실제 Webex 참석 검증은 별도 연동 범위이므로 `isPresent`는 `null`이다. 종료된 회의는 `409 MEETING_ALREADY_ENDED`를 반환한다.
+- A22.는 회의 참가 기록의 `participantId`를 받는다. 다른 회의 소속이거나 존재하지 않는 참가 기록은 `404 PARTICIPANT_NOT_FOUND`를 반환한다. `HOST` 부여는 `400 INVALID_REQUEST`, 주최자 기록 변경은 `403 FORBIDDEN`이다.
+
+- A01.의 `webexMeetingId`는 프론트에서 확보한 실제 Webex 회의 발생 건 ID다. 등록자의 ID는 MOA 인증 정보에서 가져오고 활성 프로젝트 멤버인지 검증한다. 등록자는 MOA의 `HOST`로 기록되며 Webex 측 호스트 권한 검증은 별도 연동 범위다.
+- 회의와 주최자 참가 기록은 한 트랜잭션으로 저장한다. 초기 상태는 `IN_PROGRESS`와 `DISCONNECTED`다. `webexJoinUrl`은 선택이며, 제공할 때는 `webex.com` 또는 그 하위 도메인의 HTTPS 참가 주소를 전달한다.
+- 동일 Webex 회의의 중복 등록은 DB 유니크 제약으로 막고 `409 MEETING_EXISTS`를 반환한다. 기존 `meetingId`는 같은 프로젝트인 경우에만 반환한다.
 - A03.의 참석자 확인은 검증된 Webex 참가자 매핑을 전제로 한다. 앱 실행이나 클라이언트의 Webex ID 제출만으로 참가 권한을 주지 않는다. MVP는 프로젝트 멤버만 MOA 대상으로 삼는다. 혼합
   오디오에서 게스트 또는 미식별 참가자의 음성을 배제할 수 없으면 수집을 막고 관리자에게 `UNVERIFIED_ATTENDEE` 상태를 표시한다.
 - A05.–A06.은 현재 수집 대상 전원 동의를 기본 정책으로 가정한다. 새 미동의 참석자 입장·동의 철회·참석 확인 실패 시 수집을 중단하고 대기 상태로 전환한다. 동의 조건 복구 후 관리자가 재개한다.
-  A09.는 Webex 회의 자체를 종료하지 않는다. 기존 운영안에 따라 `rawTranscriptDeleteAt = endedAt + 30일`로 계산한다.
+- A09.는 MOA 회의 상태를 종료한다. `rawTranscriptDeleteAt`은 `endedAt`에서 30일 뒤로 설정한다. 종료된 회의의 새 질문은 `409 MEETING_ALREADY_ENDED`를 반환한다. Webex 회의 종료 이벤트, 음성 수집 중지, AI 퇴장과 요약 생성은 별도 연동 범위다.
 
 ### 4. AI 질의응답 · 전사 · 요약
 
@@ -281,7 +291,8 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 
 ```
 {
-  "webexMeetingRef": "embedded-context-meeting-01",
+  "webexMeetingId": "webex-occurrence-01",
+  "webexJoinUrl": "https://example.webex.com/meet/team",
   "title": "Webex AI Agent 스프린트 회의"
 }
 ```
@@ -293,8 +304,9 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
   "meetingId": "018f6a40-d114-7d4c-9ce6-79bb18f091ea",
   "projectId": "12",
   "webexMeetingId": "webex-occurrence-01",
+  "webexJoinUrl": "https://example.webex.com/meet/team",
   "title": "Webex AI Agent 스프린트 회의",
-  "meetingStatus": "REGISTERED",
+  "meetingStatus": "IN_PROGRESS",
   "agentStatus": "DISCONNECTED",
   "startedAt": null,
   "endedAt": null,
@@ -329,10 +341,14 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
  • 회의 컨텍스트를 읽어 A03.에 전달한다. | 현재 Embedded App 컨텍스트                              | `Meeting` 객체 또는 SDK 오류              | React 프론트 → Webex Embedded Apps SDK |
 | E03.                      | `app.context.getUser()`                           | • MOA 임베디드 앱을 열고 있는 사용자 한 명의 정보     
  • 화면에 표시할 수 있는 정보를 읽는다.   | 현재 앱 사용자 컨텍스트                                     | `User` 객체 또는 SDK 오류                 | React 프론트 → Webex Embedded Apps SDK |
-| W01.                      | `WSS /ws/v1/meetings/{meetingId}?ticket={ticket}` | 초기 화면은 A02.로 구성하고 접속 후 변경 사항을 반영한다. | A11.의 일회용 `ticket`                  | 101 · 회의 이벤트 스트림 | React 프론트(브라우저) → Spring Boot      |
+| W01.                      | `GET /api/v1/meetings/{meetingId}/events` | 초기 화면은 A02.로 구성하고 접속 후 변경 사항을 반영한다. 서버가 회의 참가 권한을 확인한다. | `Authorization: Bearer <accessToken>` | 200 · `text/event-stream` | React 프론트(브라우저) → Spring Boot |
 
 Embedded Apps SDK 문서는 `getUser()`의 개인 정보가 보호 설정에 따라 원래 값 또는 파생값일 수 있다고 설명한다. SDK에서 읽은 값을 OIDC의 `sub`나 회의 참가자 식별자와 동일하게
 가정하지 않는다. [Embedded Apps API Reference](https://developer.webex.com/docs/embedded-apps-api-reference)
+
+현재 W01은 연결 직후 `READY`를 보내고, 질문 등록과 AI 답변 조각·완료·실패·취소 이벤트를 SSE로 전달한다. 현재 이벤트 이름과 연결 예시는 [회의 채팅 연동 문서](../meeting-chat.md)에서 확인한다.
+
+아래는 W01에 추가할 회의 이벤트다.
 
 | 이벤트 `type`                   | `payload`                                                     | 대상                        |
 |------------------------------|---------------------------------------------------------------|---------------------------|
@@ -346,7 +362,7 @@ Embedded Apps SDK 문서는 `getUser()`의 개인 정보가 보호 설정에 따
 | `SUMMARY_STATUS_CHANGED`     | `status, summaryId?, errorCode?`                              | 해당 회의 참석자                 |
 
 이벤트 공통 필드는 `type, meetingId, eventSequence, occurredAt, payload`다. `eventSequence`는 변경 적용 순서와 재접속 후 최신 상태 확인에 쓰는 문자열이다.
-권한별 필터링으로 번호가 건너뛸 수 있다. 재접속 시 A02.와 A16.으로 복구하고 질문과 요약 상태는 각각 A15., A17.에서 확인한다. 티켓은 사용자·회의에 바인딩하며 로그에서 마스킹한다.
+권한별 필터링으로 번호가 건너뛸 수 있다. 재접속 시 A02.와 A16.으로 복구하고 질문과 요약 상태는 각각 A15., A17.에서 확인한다.
 
 ## 5. Spring Boot와 Meetings SDK 참가자 서비스
 
@@ -446,7 +462,7 @@ Spring AI의 채팅 응답 스트리밍, STT 전사 응답의 스트리밍, 실�
 |-------------------------------------|-----------------------------------------------------------------------------------|-----------------------------------------------------|
 | `meetingStatus`                     | `REGISTERED, ACTIVE, ENDING, ENDED`                                               | 등록 후 검증된 회의 시작에 `ACTIVE`, MOA 종료 완료에 `ENDED`를 기록한다. |
 | `agentStatus`                       | `DISCONNECTED, CONNECTING, LOBBY, CONNECTED, RECONNECTING, FAILED`                | SDK 참가자 연결 상태다. `CONNECTED`와 수집 가능 여부를 개별로 체크한다.    |
-| `collectionStatus`                  | `STOPPED, WAITING_CONSENT, COLLECTING, PAUSED`                                    | 수집 제어 상태다. Redis에 저장한다.                             |
+| `collectionStatus`                  | `ACTIVE, STOPPED`                                                                  | 회의 음성 수집 상태다. 현재 상세 응답은 `STOPPED`를 반환하며 실제 수집 상태 연동은 구현 전이다. |
 | `myConsent`                         | `PENDING, ACCEPTED, DECLINED, REVOKED`                                            | 최초 미동의와 기존 동의 철회를 구분한다.                             |
 | `channel / invocationType`          | `VOICE, CHAT` / `BUTTON, WAKEWORD, CHAT`                                          | 문답의 응답 채널과 호출 방식을 기록한다.                             |
 | `Interaction.status`                | `QUEUED, LISTENING, GENERATING, SPEAKING, COMPLETED, CANCELING, CANCELED, FAILED` | 채팅은 음성 수집·재생 단계를 생략한다.                              |
@@ -481,9 +497,9 @@ Spring AI의 채팅 응답 스트리밍, STT 전사 응답의 스트리밍, 실�
 
 ## 8. 대표 호출 흐름
 
-1. **입장** · Embedded App이 현재 회의 컨텍스트를 읽는다 → 로그인 및 A03. 조회 → 호스트가 필요 시 A01. 등록 → A04. AI 입장 요청 → M02. 참석·연결 보고.
+1. **입장** · MOA `meetingId`를 확보한 활성 프로젝트 멤버는 A21.로 참가 기록을 확보한 뒤 W01.을 구독한다. Webex 회의 컨텍스트 기반 조회(A03.)와 실제 참석 보고(M02.)는 별도 연동 흐름이다.
 2. **전사** · A05. 참가자 동의 → A06. 수집 시작 → M03. SDK에서 Spring Boot로 음성 전달 → J01. STT 처리 및 확정 전사 저장 → W01. 실시간 표시. 재접속 시
    A16.에서 누락 구간을 읽는다.
 3. **질문** · A12. 버튼/채팅 호출 또는 J02. 호출어 감지 → Spring Boot 질문 잠금 → J03. Spring AI 답변 생성 및 근거 저장 → 음성은 J04. TTS와 SDK 재생, 채팅은
    개인 이벤트 전달 → A15. 답변과 근거 조회.
-4. **종료** · A09. 또는 Webex 종료 이벤트 → 수집 닫기·AI 퇴장 → J05. Spring AI 요약 생성 및 A17. 조회 → 보존 기간 만료 후 전사 원문 정리.
+4. **종료** · A09. → MOA 종료 상태와 전사 삭제 예정일 저장. Webex 종료 이벤트 연동, AI 퇴장, J05. 요약 생성과 전사 원문 정리는 후속 흐름이다.

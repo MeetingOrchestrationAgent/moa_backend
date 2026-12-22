@@ -18,6 +18,15 @@ public enum ErrorCode {
     INTERACTION_IN_PROGRESS(HttpStatus.CONFLICT, "INTERACTION_IN_PROGRESS", "회의에서 답변을 생성하고 있습니다."),
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI_UNAVAILABLE", "AI 연결 설정을 확인해주세요."),
 
+    MEETING_NOT_FOUND(HttpStatus.NOT_FOUND, "MEETING_NOT_FOUND", "회의를 찾을 수 없습니다."),
+    MEETING_INVITE_NOT_FOUND(HttpStatus.NOT_FOUND, "MEETING_INVITE_NOT_FOUND", "회의 초대 링크를 찾을 수 없습니다."),
+    MEETING_INVITE_EXPIRED(HttpStatus.GONE, "MEETING_INVITE_EXPIRED", "회의 초대 링크가 만료되었습니다."),
+    WEBEX_JOIN_URL_UNAVAILABLE(HttpStatus.CONFLICT, "WEBEX_JOIN_URL_UNAVAILABLE", "사용 가능한 Webex 참가 주소가 없습니다."),
+    PROJECT_JOIN_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "PROJECT_JOIN_REQUEST_NOT_FOUND", "프로젝트 참여 요청을 찾을 수 없습니다."),
+    PROJECT_JOIN_REQUEST_ALREADY_DECIDED(HttpStatus.CONFLICT, "PROJECT_JOIN_REQUEST_ALREADY_DECIDED", "이미 처리된 프로젝트 참여 요청입니다."),
+    PARTICIPANT_NOT_FOUND(HttpStatus.NOT_FOUND, "PARTICIPANT_NOT_FOUND", "회의 참가자를 찾을 수 없습니다."),
+    MEETING_ALREADY_ENDED(HttpStatus.CONFLICT, "MEETING_ALREADY_ENDED", "이미 종료된 회의입니다."),
+    MEETING_EXISTS(HttpStatus.CONFLICT, "MEETING_EXISTS", "이미 등록된 Webex 회의입니다."),
     INTERACTION_NOT_FOUND(HttpStatus.NOT_FOUND, "INTERACTION_NOT_FOUND", "해당 회의의 문답을 찾을 수 없습니다."),
 
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "요청 형식이 올바르지 않습니다."),

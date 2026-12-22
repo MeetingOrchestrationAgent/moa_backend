@@ -1,13 +1,21 @@
 package com.moa.backend.domain.meeting.service;
 
+import com.moa.backend.domain.meeting.dto.MeetingParticipantResponse;
+import com.moa.backend.domain.meeting.entity.Meeting;
 import com.moa.backend.domain.meeting.entity.Participant;
+import com.moa.backend.domain.meeting.enums.MeetingStatus;
+import com.moa.backend.domain.meeting.enums.ParticipantRole;
+import com.moa.backend.domain.meeting.repository.MeetingRepository;
 import com.moa.backend.domain.meeting.repository.ParticipantRepository;
 import com.moa.backend.domain.project.entity.ProjectMemberId;
 import com.moa.backend.domain.project.repository.ProjectMemberRepository;
+import com.moa.backend.domain.user.entity.User;
+import com.moa.backend.domain.user.repository.UserRepository;
 import com.moa.backend.global.exception.CustomException;
 import com.moa.backend.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
@@ -17,14 +25,65 @@ public class ParticipantService {
 
     private final ParticipantRepository participantRepository;
     private final ProjectMemberRepository memberRepository;
+    private final UserRepository userRepository;
+    private final MeetingRepository meetingRepository;
 
     public Participant requireParticipant(UUID meetingId, Long userId) {
         Participant participant = participantRepository.findByMeetingIdAndUserId(meetingId, userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.FORBIDDEN));
-        ProjectMemberId membershipId = new ProjectMemberId(participant.getProjectId(), userId);
+        requireActiveMembership(participant.getProjectId(), userId);
+        return participant;
+    }
+
+    @Transactional
+    public MeetingParticipantResponse joinMeeting(UUID meetingId, Long userId) {
+        // 회의 종료 및 동일 사용자의 동시 참가 등록과 순서를 맞춘다.
+        Meeting meeting = meetingRepository.findLockedByMeetingId(meetingId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
+
+        // 회의 참가자는 해당 회의가 속한 프로젝트의 활성 멤버여야 함
+        requireActiveMembership(meeting.getProjectId(), userId);
+
+        if (meeting.getMeetingStatus() != MeetingStatus.IN_PROGRESS) {
+            throw new CustomException(ErrorCode.MEETING_ALREADY_ENDED);
+        }
+
+        Participant participant = participantRepository.findByMeetingIdAndUserId(meetingId, userId)
+                .orElseGet(() -> participantRepository.save(new Participant(meeting, userId, ParticipantRole.ATTENDEE)));
+        return toResponse(participant);
+    }
+
+    @Transactional
+    public MeetingParticipantResponse changeRole(UUID meetingId, Long participantId, Long requesterId, ParticipantRole role) {
+        Participant host = requireParticipant(meetingId, requesterId);
+        if (host.getRole() != ParticipantRole.HOST || host.getId().equals(participantId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+        if (role != ParticipantRole.ADMIN && role != ParticipantRole.ATTENDEE) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
+        }
+
+        Participant participant = participantRepository.findByIdAndMeetingIdAndProjectId(participantId, meetingId, host.getProjectId())
+                .orElseThrow(() -> new CustomException(ErrorCode.PARTICIPANT_NOT_FOUND));
+        if (participant.getRole() == ParticipantRole.HOST) {
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+
+        requireActiveMembership(participant.getProjectId(), participant.getUserId());
+        participant.changeRole(role);
+        return toResponse(participant);
+    }
+
+    private void requireActiveMembership(Long projectId, Long userId) {
+        ProjectMemberId membershipId = new ProjectMemberId(projectId, userId);
+
         if (memberRepository.findByIdAndRemovedAtIsNull(membershipId).isEmpty()) {
             throw new CustomException(ErrorCode.FORBIDDEN);
         }
-        return participant;
+    }
+
+    private MeetingParticipantResponse toResponse(Participant participant) {
+        String name = userRepository.findById(participant.getUserId()).map(User::getName).orElse(null);
+        return new MeetingParticipantResponse(participant, name);
     }
 }

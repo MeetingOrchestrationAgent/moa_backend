@@ -7,7 +7,9 @@ import com.moa.backend.domain.interaction.enums.InteractionChannel;
 import com.moa.backend.domain.interaction.enums.InteractionStatus;
 import com.moa.backend.domain.interaction.repository.InteractionEvidenceRepository;
 import com.moa.backend.domain.interaction.repository.InteractionRepository;
+import com.moa.backend.domain.meeting.entity.Meeting;
 import com.moa.backend.domain.meeting.entity.Participant;
+import com.moa.backend.domain.meeting.enums.MeetingStatus;
 import com.moa.backend.domain.meeting.enums.ParticipantRole;
 import com.moa.backend.domain.meeting.repository.MeetingRepository;
 import com.moa.backend.domain.meeting.service.MeetingEvents;
@@ -53,7 +55,11 @@ public class InteractionService {
         Participant member = participantService.requireParticipant(meeting, user);
 
         // 서버가 달라도 회의당 하나의 질문만 접수하도록 회의 행을 잠근다.
-        meetings.findLockedByMeetingId(meeting).orElseThrow(() -> new CustomException(ErrorCode.FORBIDDEN));
+        Meeting lockedMeeting = meetings.findLockedByMeetingId(meeting)
+                .orElseThrow(() -> new CustomException(ErrorCode.FORBIDDEN));
+        if (lockedMeeting.getMeetingStatus() == MeetingStatus.COMPLETED) {
+            throw new CustomException(ErrorCode.MEETING_ALREADY_ENDED);
+        }
 
         if (!gms.configured()) {
             throw new CustomException(ErrorCode.AI_UNAVAILABLE);
