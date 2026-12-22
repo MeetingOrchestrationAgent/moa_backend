@@ -6,6 +6,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -32,4 +33,22 @@ public class Participant {
     @Enumerated(EnumType.STRING)
     @Column(name = "role", length = 30)
     private ParticipantRole role;
+
+    @Column(name = "first_joined_at", nullable = false, updatable = false)
+    private Instant firstJoinedAt;
+
+    @Column(name = "last_left_at")
+    private Instant lastLeftAt;
+
+    public Participant(Meeting meeting, Long userId, ParticipantRole role) {
+        this.meetingId = meeting.getMeetingId();
+        this.projectId = meeting.getProjectId();
+        this.userId = userId;
+        this.role = role;
+        this.firstJoinedAt = Instant.now();
+    }
+
+    public void changeRole(ParticipantRole role) {
+        this.role = role;
+    }
 }

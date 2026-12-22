@@ -1,5 +1,8 @@
 package com.moa.backend.domain.project.controller;
 
+import com.moa.backend.domain.meeting.dto.MeetingListResponse;
+import com.moa.backend.domain.meeting.dto.MeetingRegistrationRequest;
+import com.moa.backend.domain.meeting.dto.MeetingResponse;
 import com.moa.backend.domain.project.dto.*;
 import com.moa.backend.global.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -75,24 +78,33 @@ public interface ProjectApi {
 
     @Operation(
             summary = "프로젝트에 회의 등록",
-            description = "구현 예정인 기능입니다."
+            description = """
+                    프로젝트 멤버가 프론트에서 확보한 Webex 회의 ID와 제목을 제출해 MOA 회의를 등록합니다.
+                    로그인한 등록자를 MOA 회의의 HOST로 함께 저장합니다.
+                    같은 프로젝트의 중복 등록이면 409 MEETING_EXISTS와 기존 meetingId를 반환합니다.
+                    """
     )
-    @ApiResponse(responseCode = "501", description = "구현 예정")
-    ResponseEntity<Void> registerMeeting(Long projectId);
+    @ApiResponse(responseCode = "201", description = "회의와 주최자 등록 완료", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "회의 ID, 제목 또는 참가 URL이 올바르지 않음")
+    @ApiResponse(responseCode = "403", description = "프로젝트 멤버 권한 필요")
+    @ApiResponse(responseCode = "404", description = "프로젝트를 찾을 수 없음")
+    @ApiResponse(responseCode = "409", description = "이미 등록된 Webex 회의")
+    ResponseEntity<MeetingResponse> registerMeeting(
+            Long projectId, @Parameter(hidden = true) Long requesterId, MeetingRegistrationRequest request);
 
     @Operation(
             summary = "프로젝트 회의 목록 조회",
-            description = "구현 예정인 기능입니다."
+            description = "현재 프로젝트 멤버에게 본인의 참가 기록이 있는 회의를 반환합니다. 다음 페이지는 nextCursor를 cursor로 전달합니다."
     )
-    @ApiResponse(responseCode = "501", description = "구현 예정")
-    ResponseEntity<Void> listMeetings(Long projectId,
-                                      @Parameter(description = "다음 페이지의 시작 위치") String cursor, int size,
-                                      @Parameter(description = """
-                                              회의 상태
+    @ApiResponse(responseCode = "200", description = "조회 완료", useReturnTypeSchema = true)
+    MeetingListResponse listMeetings(Long projectId, @Parameter(hidden = true) Long requesterId,
+                                     @Parameter(description = "다음 페이지의 시작 위치") String cursor, int size,
+                                     @Parameter(description = """
+                                             회의 상태
 
-                                              - `IN_PROGRESS`: 진행 중
-                                              - `COMPLETED`: 종료
-                                              """, schema = @Schema(allowableValues = {"IN_PROGRESS", "COMPLETED"})) String meetingStatus);
+                                             - `IN_PROGRESS`: 진행 중
+                                             - `COMPLETED`: 종료
+                                             """, schema = @Schema(allowableValues = {"IN_PROGRESS", "COMPLETED"})) String meetingStatus);
 
     @Operation(
             summary = "프로젝트 멤버 목록 조회",

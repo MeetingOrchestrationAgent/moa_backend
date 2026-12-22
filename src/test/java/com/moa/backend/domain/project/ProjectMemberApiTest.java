@@ -16,6 +16,7 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -24,11 +25,13 @@ import java.util.UUID;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SpringBootTest
 @Transactional
 class ProjectMemberApiTest {
 
+    private static final String MEETINGS = "/api/v1/projects/{projectId}/meetings";
     private static final String MEMBERS = "/api/v1/projects/{projectId}/members";
     private static final String MEMBER = MEMBERS + "/{userId}";
 
@@ -46,6 +49,116 @@ class ProjectMemberApiTest {
         projects = context.getBean(ProjectService.class);
         members = context.getBean(ProjectMemberService.class);
         mapper = context.getBean(ObjectMapper.class);
+    }
+
+    @Test
+    void projectMemberRegistersMeetingAndBecomesHost() throws Exception {
+        Long ownerId = registerUser();
+        Long registrarId = registerUser();
+        Long outsiderId = registerUser();
+        String projectId = projects.createProject(ownerId, "회의 등록").getProjectId();
+        members.addMembers(Long.valueOf(projectId), ownerId, List.of(emailFor(registrarId)));
+        String webexMeetingId = UUID.randomUUID().toString();
+        String webexJoinUrl = "https://example.webex.com/meet/team";
+        String body = mapper.writeValueAsString(Map.of(
+                "webexMeetingId", webexMeetingId, "title", "회의", "webexJoinUrl", webexJoinUrl));
+
+        mvc.perform(post(MEETINGS, projectId).header("Authorization", bearer(outsiderId))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        String response = mvc.perform(post(MEETINGS, projectId).header("Authorization", bearer(registrarId))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.webexMeetingId").value(webexMeetingId))
+                .andExpect(jsonPath("$.webexJoinUrl").value(webexJoinUrl))
+                .andExpect(jsonPath("$.agentStatus").value("DISCONNECTED"))
+                .andReturn().getResponse().getContentAsString();
+        String meetingId = mapper.readTree(response).path("meetingId").asString();
+        mvc.perform(get("/api/v1/meetings/{meetingId}/participants", meetingId)
+                        .header("Authorization", bearer(registrarId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].userId").value(registrarId.toString()))
+                .andExpect(jsonPath("$.items[0].role").value("HOST"));
+        mvc.perform(post(MEETINGS, projectId).header("Authorization", bearer(registrarId))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MEETING_EXISTS"))
+                .andExpect(jsonPath("$.meetingId").value(meetingId));
+    }
+
+    @Test
+    void inviteExposesWebexUrlOnlyAfterProjectOwnerApproves() throws Exception {
+        Long ownerId = registerUser();
+        Long guestId = registerUser();
+        String projectId = projects.createProject(ownerId, "초대 테스트").getProjectId();
+        String joinUrl = "https://example.webex.com/meet/team";
+        String body = mapper.writeValueAsString(Map.of(
+                "webexMeetingId", UUID.randomUUID().toString(), "title", "회의", "webexJoinUrl", joinUrl));
+        String registered = mvc.perform(post(MEETINGS, projectId).header("Authorization", bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String meetingId = mapper.readTree(registered).path("meetingId").asString();
+        String invite = mvc.perform(post("/api/v1/meetings/{meetingId}/invites", meetingId)
+                        .header("Authorization", bearer(ownerId)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String inviteUrl = mapper.readTree(invite).path("inviteUrl").asString();
+        String code = inviteUrl.substring(inviteUrl.lastIndexOf('/') + 1);
+
+        String invitePath = "/api/v1/meeting-invites/{inviteCode}";
+        mvc.perform(get(invitePath, code).header("Authorization", bearer(guestId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.projectMember").value(false))
+                .andExpect(jsonPath("$.webexJoinUrl").doesNotExist());
+        String requestBody = mvc.perform(post(invitePath + "/join-requests", code).header("Authorization", bearer(guestId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"))
+                .andReturn().getResponse().getContentAsString();
+        String requestId = mapper.readTree(requestBody).path("requestId").asString();
+        mvc.perform(post(invitePath + "/join-requests", code).header("Authorization", bearer(guestId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.requestId").value(requestId));
+
+        String requestsPath = "/api/v1/projects/{projectId}/join-requests";
+        mvc.perform(get(requestsPath, projectId).header("Authorization", bearer(guestId)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(requestsPath, projectId).header("Authorization", bearer(ownerId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].requestId").value(requestId));
+        mvc.perform(patch(requestsPath + "/{requestId}", projectId, requestId)
+                        .header("Authorization", bearer(ownerId)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"APPROVED\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
+
+        mvc.perform(get(invitePath, code).header("Authorization", bearer(guestId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.webexJoinUrl").value(joinUrl));
+        mvc.perform(post("/api/v1/meetings/{meetingId}/participants/me", meetingId)
+                        .header("Authorization", bearer(guestId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("ATTENDEE"));
+    }
+
+    @Test
+    void hostEndsMeetingAndRetriesReturnSameTimestamps() throws Exception {
+        Long hostId = registerUser();
+        String projectId = projects.createProject(hostId, "회의 종료").getProjectId();
+        String body = mapper.writeValueAsString(Map.of("webexMeetingId", UUID.randomUUID().toString(), "title", "회의"));
+        String registered = mvc.perform(post(MEETINGS, projectId).header("Authorization", bearer(hostId))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String meetingId = mapper.readTree(registered).path("meetingId").asString();
+
+        String endPath = "/api/v1/meetings/{meetingId}/end";
+        String ended = mvc.perform(post(endPath, meetingId).header("Authorization", bearer(hostId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meetingStatus").value("COMPLETED"))
+                .andReturn().getResponse().getContentAsString();
+        String endedAt = mapper.readTree(ended).path("endedAt").asString();
+        Instant deleteAt = Instant.parse(mapper.readTree(ended).path("rawTranscriptDeleteAt").asString());
+        assertEquals(Duration.ofDays(30), Duration.between(Instant.parse(endedAt), deleteAt));
+
+        mvc.perform(post(endPath, meetingId).header("Authorization", bearer(hostId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.endedAt").value(endedAt));
+        mvc.perform(post("/api/v1/meetings/{meetingId}/interactions", meetingId)
+                        .header("Authorization", bearer(hostId))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"questionText\":\"종료 후 질문\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MEETING_ALREADY_ENDED"));
     }
 
     @Test

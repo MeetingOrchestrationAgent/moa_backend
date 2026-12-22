@@ -7,7 +7,9 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 @Entity
@@ -15,6 +17,8 @@ import java.util.UUID;
 @Table(name = "meeting", uniqueConstraints = @UniqueConstraint(columnNames = {"webex_meeting_id"}))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Meeting {
+
+    private static final Duration TRANSCRIPT_RETENTION = Duration.ofDays(30);
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -27,6 +31,9 @@ public class Meeting {
 
     @Column(name = "webex_meeting_id")
     private String webexMeetingId;
+
+    @Column(name = "webex_join_url", columnDefinition = "text")
+    private String webexJoinUrl;
 
     @Column(name = "title", length = 100)
     private String title;
@@ -47,4 +54,15 @@ public class Meeting {
 
     @Column(name = "raw_transcript_delete_at")
     private Instant rawTranscriptDeleteAt;
+
+    public void complete(Instant completedAt) {
+        if (meetingStatus == MeetingStatus.COMPLETED) {
+            return;
+        }
+
+        meetingStatus = MeetingStatus.COMPLETED;
+        // PostgreSQL의 저장 정밀도에 맞춰 최초 응답과 재요청의 종료 시각을 일치시킨다.
+        endedAt = completedAt.truncatedTo(ChronoUnit.MICROS);
+        rawTranscriptDeleteAt = endedAt.plus(TRANSCRIPT_RETENTION);
+    }
 }
