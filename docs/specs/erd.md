@@ -74,7 +74,8 @@
 
 - meeting_id ( uuid, PK ) : 회의 ID(`meeting_id`). 회의별 데이터 격리 기준. API로 노출되는 ID라 uuid(v7) 사용
 - project_id ( bigint, FK→[project.id](http://project.id) ) : 소속 프로젝트
-- webex_meeting_id ( varchar ) : Webex 회의 ID(`getMeeting().id`). Embedded App 연결 시 meeting을 찾는 키
+- webex_meeting_id ( varchar, UK ) : 프론트가 확보한 실제 Webex 회의 발생 건 ID. MOA 회의 연결과 중복 등록 방지에 사용
+- webex_join_url ( text, NULL ) : 재참가에 사용할 Webex HTTPS 참가 주소
 - title ( varchar ) : 회의 제목
 - meeting_status ( varchar ) : 회의의 상태
     - +) meeting_status type
@@ -128,6 +129,16 @@
 - raw_transcript_delete_at ( timestamptz, NULL )
   : 원문(전사) 삭제 예정 시각. 종료 + 30일 (MVP 제외)
 
+### meeting_invite
+
+- `code_hash` (varchar(64), PK), `meeting_id` (uuid, FK → meeting.meeting_id), `expires_at` (timestamptz)
+- 공유 코드 원문은 발급 응답에만 사용한다.
+
+### project_join_request
+
+- `id` (bigint, PK), `project_id` (FK → project.id), `user_id` (FK → users.id), `requested_at` (timestamptz)
+- `status`는 `PENDING | APPROVED | REJECTED`. 승인 시 `project_member`를 같은 트랜잭션에서 생성하거나 복구한다.
+
 ### participant
 
 > 이번 회의에 들어온 참석자.
@@ -138,7 +149,7 @@
 - meeting_id ( uuid, FK→meeting.meeting_id ) : 참석한 회의 ID
 - user_id ( bigint, FK→[users.id](http://users.id) ) : 참석한 사용자 ID
 - `project_id`, FK
-- role ( varchar ) : `HOST | ATTENDEE`. 호스트는 수집 중지·종료·삭제 권한
+- role ( varchar ) : `HOST | ADMIN | ATTENDEE`. 회의 등록자는 `HOST`, 이후 참가자는 `ATTENDEE`로 생성된다. `HOST`는 다른 참가자의 역할을 `ADMIN` 또는 `ATTENDEE`로 변경할 수 있다.
 - joined_at ( timestamptz ) : 입장 시각
 
 - (meeting_id, user_id) ( UK ) : 같은 회의 중복 참석 기록 방지

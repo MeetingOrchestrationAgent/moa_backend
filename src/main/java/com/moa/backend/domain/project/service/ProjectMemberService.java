@@ -58,7 +58,7 @@ public class ProjectMemberService {
             ProjectMemberId membershipId = new ProjectMemberId(projectId, user.getId());
             ProjectMember member = memberRepository.findById(membershipId).orElse(null);
             if (member == null) {
-                member = memberRepository.save(new ProjectMember(projectId, user.getId(), ProjectRole.MEMBER));
+                member = createMember(projectId, user.getId());
                 hasNewMembers = true;
             } else {
                 member.restore();
@@ -74,6 +74,20 @@ public class ProjectMemberService {
 
         member.changeRole(role);
         return new MemberResponse(member, user.getName());
+    }
+
+    void registerMember(Long projectId, Long userId) {
+        findRegisteredUser(userId);
+        ProjectMember member = memberRepository.findById(new ProjectMemberId(projectId, userId)).orElse(null);
+        if (member == null) {
+            createMember(projectId, userId);
+        } else if (member.getRemovedAt() != null) {
+            member.restore();
+        }
+    }
+
+    private ProjectMember createMember(Long projectId, Long userId) {
+        return memberRepository.save(new ProjectMember(projectId, userId, ProjectRole.MEMBER));
     }
 
     public void removeMember(Long projectId, Long requesterId, Long userId) {

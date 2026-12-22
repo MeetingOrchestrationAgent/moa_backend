@@ -28,13 +28,13 @@ public class AuthController implements AuthApi {
     public ResponseEntity<Void> startWebexLogin(@RequestParam(required = false) String inviteCode) {
         UriComponentsBuilder location = UriComponentsBuilder.fromPath("/oauth2/authorization/webex");
 
-        // TODO
-        // 초대 링크로 접속한 사용자는 로그인 후 해당 프로젝트의 멤버인지 확인한다.
-        // 기존 멤버는 바로 회의에 참여하고, 멤버가 아니면 프로젝트 멤버로 초대한 뒤 회의에 참여할 수 있도록 한다.
+        if (inviteCode != null) {
+            location.queryParam("inviteCode", "{inviteCode}");
+        }
 
         return ResponseEntity.status(HttpStatus.FOUND)
                 .cacheControl(CacheControl.noCache())
-                .location(location.build().encode().toUri())
+                .location(inviteCode == null ? location.build().toUri() : location.encode().buildAndExpand(inviteCode).toUri())
                 .build();
     }
 
