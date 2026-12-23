@@ -75,7 +75,7 @@
 - meeting_id ( uuid, PK ) : 회의 ID(`meeting_id`). 회의별 데이터 격리 기준. API로 노출되는 ID라 uuid(v7) 사용
 - project_id ( bigint, FK→[project.id](http://project.id) ) : 소속 프로젝트
 - webex_meeting_id ( varchar, UK ) : 프론트가 확보한 실제 Webex 회의 발생 건 ID. MOA 회의 연결과 중복 등록 방지에 사용
-- webex_join_url ( text, NULL ) : 재참가에 사용할 Webex HTTPS 참가 주소
+- webex_join_url ( text, NULL ) : 재참가에 사용할 Webex HTTPS 참가 주소. A01 에서 받지 못했으면 A04 가 Webex `webLink` 를 조회해 저장한다
 - title ( varchar ) : 회의 제목
 - meeting_status ( varchar ) : 회의의 상태
     - +) meeting_status type
@@ -96,6 +96,8 @@
         | `CONNECTED` | 회의 안에 있음 |
         | `RECONNECTING` | 끊겨서 다시 연결 중 |
         | `FAILED` | 이번 입장 실패. 다시 들어가려면 A04 를 다시 호출 |
+
+- agent_connection_id ( varchar(64), NULL ) : 지금 봇 연결의 ID. A04 가 입장 명령마다 새로 만들고, 이 ID 가 아닌 봇 보고(M02)는 반영하지 않는다 (moa_backend#21)
 
 - collection_status ( varchar, NULL ) : 음성 수집(전사) 상태. null 은 `STOPPED` 와 같다 (moa_backend#19)
     - +) collection_status type

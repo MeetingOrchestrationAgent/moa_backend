@@ -32,6 +32,7 @@ public class WebexLoginSuccessHandler implements AuthenticationSuccessHandler {
     private final AuthProperties authProperties;
     private final OAuth2AuthorizedClientService authClientService;
     private final WebexPeopleClient webexPeopleClient;
+    private final WebexTokenStore webexTokenStore;
     private final SecurityErrorWriter errors;
 
     @Override
@@ -52,6 +53,8 @@ public class WebexLoginSuccessHandler implements AuthenticationSuccessHandler {
             String returnTo = (String) request.getAttribute(WebexAuthorizationRequestRepository.RETURN_TO);
             String sessionId = request.getSession().getId();
             User member = userService.prepareWebexUser(issuer, subject, user.getEmail(), user.getFullName(), webexUserId);
+            // AI 입장(A04)에서 회의 주소를 읽도록 Webex 토큰을 만료 시각까지 Redis 에 둔다.
+            webexTokenStore.save(member.getId(), client.getAccessToken().getTokenValue(), client.getAccessToken().getExpiresAt());
 
             if (member.getStatus() == UserStatus.ACTIVE) {
                 status = "LOGIN";
@@ -68,7 +71,7 @@ public class WebexLoginSuccessHandler implements AuthenticationSuccessHandler {
             errors.write(response, ErrorCode.AUTH_STORE_UNAVAILABLE);
             return;
         } finally {
-            // 사용자 조회를 마친 Webex 토큰은 MOA 토큰과 별개로 보관하지 않는다.
+            // OAuth 세션의 토큰은 지운다. A04 용 액세스 토큰만 위에서 WebexTokenStore 에 따로 둔다.
             authClientService.removeAuthorizedClient("webex", authentication.getName());
         }
 
