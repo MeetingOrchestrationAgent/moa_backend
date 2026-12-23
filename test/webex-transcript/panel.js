@@ -73,13 +73,7 @@ function loadPeople(signal) {
 }
 
 function loadTranscripts(signal) {
-  return readPages('/transcripts', (segment) => {
-    const speakerDisplayName = transcripts.get(segment.segmentId)?.speakerDisplayName;
-    if (speakerDisplayName && live.has(segment.segmentId)) {
-      segment.speakerDisplayName = speakerDisplayName;
-    }
-    transcripts.set(segment.segmentId, segment);
-  }, signal);
+  return readPages('/transcripts', (segment) => transcripts.set(segment.segmentId, segment), signal);
 }
 
 async function readEvents(signal) {

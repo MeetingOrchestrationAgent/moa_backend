@@ -112,10 +112,9 @@ public class TranscriptService {
         }
 
         TranscriptSegment segment = saveSpeech(meetingId, event, utteranceId);
-        String speakerDisplayName = readSpeakerDisplayName(event.getPayload());
         events.publish(meetingId, FINAL_EVENT, Map.of(
                 "utteranceId", utteranceId,
-                "segment", new TranscriptSegmentResponse(segment, speakerDisplayName)));
+                "segment", new TranscriptSegmentResponse(segment)));
         return "APPLIED";
     }
 
@@ -130,7 +129,8 @@ public class TranscriptService {
 
         int seq = segments.nextSequence(meetingId);
         TranscriptSegment segment = new TranscriptSegment(meetingId, event.getEventId(), utteranceId, seq);
-        segment.recordSpeech(text, startedAt, endedAt, findSpeaker(meetingId, payload));
+        segment.recordSpeech(text, startedAt, endedAt);
+        segment.recordSpeaker(findSpeaker(meetingId, payload), readSpeakerDisplayName(payload));
         return segments.save(segment);
     }
 

@@ -39,6 +39,9 @@ public class TranscriptSegment {
     @Column(name = "speaker_participant_id")
     private Long speakerParticipantId;
 
+    @Column(name = "speaker_display_name", length = 255)
+    private String speakerDisplayName;
+
     @Column(name = "seq")
     private Integer seq;
 
@@ -70,13 +73,17 @@ public class TranscriptSegment {
         this.seq = seq;
     }
 
-    public void recordSpeech(String text, Instant startedAt, Instant endedAt, Long estimatedSpeakerId) {
+    public void recordSpeech(String text, Instant startedAt, Instant endedAt) {
         this.text = text;
         this.startedAt = startedAt;
         this.endedAt = endedAt;
-        speakerParticipantId = estimatedSpeakerId;
-        speakerStatus = estimatedSpeakerId == null ? SpeakerStatus.UNKNOWN : SpeakerStatus.ESTIMATED;
         transcriptType = TranscriptType.MEETING_SPEECH;
         transcriptStatus = TranscriptStatus.ACTIVE;
+    }
+
+    public void recordSpeaker(Long estimatedSpeakerId, String displayName) {
+        speakerParticipantId = estimatedSpeakerId;
+        speakerDisplayName = displayName;
+        speakerStatus = estimatedSpeakerId == null ? SpeakerStatus.UNKNOWN : SpeakerStatus.ESTIMATED;
     }
 }
