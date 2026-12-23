@@ -17,6 +17,7 @@ import com.moa.backend.domain.meeting.service.ParticipantService;
 import com.moa.backend.global.exception.CustomException;
 import com.moa.backend.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,6 +29,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class InteractionService {
@@ -89,8 +91,17 @@ public class InteractionService {
         } catch (CancellationException stopped) {
             // 취소된 답변은 다시 완료 처리하지 않는다.
         } catch (RuntimeException failure) {
+            log.warn("AI 답변 생성 실패 (interactionId={}): {}", question.getId(), rootMessage(failure));
             finish(question, InteractionStatus.FAILED, List.of());
         }
+    }
+
+    private static String rootMessage(Throwable failure) {
+        Throwable root = failure;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        return root == failure ? String.valueOf(failure.getMessage()) : failure.getClass().getSimpleName() + " ← " + root.getMessage();
     }
 
     private List<Map<String, String>> history(Interaction current) {
