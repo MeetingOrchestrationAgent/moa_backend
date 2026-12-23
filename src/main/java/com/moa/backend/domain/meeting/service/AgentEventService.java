@@ -76,6 +76,10 @@ public class AgentEventService {
                 AgentStatus status = agentStatus(event.getPayload());
                 meeting.changeAgentStatus(status);
                 agentEvents.statusChanged(meeting.getMeetingId(), status, text(event.getPayload(), "reasonCode"));
+                // 봇은 WEBEX_MEETING_STARTED 를 보내지 않는다. AI 가 처음 회의에 들어온 때부터 회의 시간을 센다.
+                if (status == AgentStatus.CONNECTED && meeting.recordStart(Instant.now())) {
+                    agentEvents.meetingStatusChanged(meeting);
+                }
                 // 봇이 회의에서 나가면 더 들을 수 없으니 수집을 멈춘다. 다시 입장한 뒤 관리자가 시작한다.
                 if (GONE.contains(status) && meeting.getCollectionStatus() != VoiceCollectionStatus.STOPPED) {
                     meeting.changeCollectionStatus(VoiceCollectionStatus.STOPPED);

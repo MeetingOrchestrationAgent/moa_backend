@@ -180,8 +180,15 @@ class MeetingAgentTest {
         assertEquals("IGNORED", receive(meetingId, "old-connection", "AGENT_STATUS_CHANGED", Map.of("agentStatus", "CONNECTED")));
         assertEquals(AgentStatus.CONNECTING, detail(meetingId, hostId).getAgentStatus());
 
+        assertNull(meetings.findById(meetingId).orElseThrow().getStartedAt());
         assertEquals("APPLIED", receive(meetingId, connectionId, "AGENT_STATUS_CHANGED", Map.of("agentStatus", "CONNECTED")));
         assertEquals(AgentStatus.CONNECTED, detail(meetingId, hostId).getAgentStatus());
+        // AI 가 처음 들어온 때가 회의 시작 시각이고, 다시 연결돼도 바뀌지 않는다
+        Instant startedAt = meetings.findById(meetingId).orElseThrow().getStartedAt();
+        assertNotNull(startedAt);
+        assertEquals("APPLIED", receive(meetingId, connectionId, "AGENT_STATUS_CHANGED", Map.of("agentStatus", "RECONNECTING")));
+        assertEquals("APPLIED", receive(meetingId, connectionId, "AGENT_STATUS_CHANGED", Map.of("agentStatus", "CONNECTED")));
+        assertEquals(startedAt, meetings.findById(meetingId).orElseThrow().getStartedAt());
 
         String eventId = UUID.randomUUID().toString();
         redis.opsForValue().set("moa:agent:event:" + eventId, "APPLIED", Duration.ofMinutes(1));

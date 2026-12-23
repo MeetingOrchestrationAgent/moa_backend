@@ -84,6 +84,15 @@ public class Meeting {
         rawTranscriptDeleteAt = endedAt.plus(TRANSCRIPT_RETENTION);
     }
 
+    /** 처음 시작한 시각만 남긴다. 기록했으면 true */
+    public boolean recordStart(Instant at) {
+        if (startedAt != null) {
+            return false;
+        }
+        startedAt = at.truncatedTo(ChronoUnit.MICROS);
+        return true;
+    }
+
     public void recordJoinUrl(String joinUrl) {
         webexJoinUrl = joinUrl;
     }
