@@ -98,6 +98,7 @@
         | `FAILED` | 이번 입장 실패. 다시 들어가려면 A04 를 다시 호출 |
 
 - agent_connection_id ( varchar(64), NULL ) : 지금 봇 연결의 ID. A04 가 입장 명령마다 새로 만들고, 이 ID 가 아닌 봇 보고(M02)는 반영하지 않는다 (moa_backend#21)
+- processing_epoch ( bigint, NULL ) : 현재 음성 수집 세대. 수집을 시작하거나 멈출 때 갱신하며, 봇 전사 보고의 세대를 검증한다.
 
 - collection_status ( varchar, NULL ) : 음성 수집(전사) 상태. null 은 `STOPPED` 와 같다 (moa_backend#19)
     - +) collection_status type

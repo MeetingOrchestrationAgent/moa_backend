@@ -165,7 +165,7 @@ class MeetingAgentTest {
         redis.opsForValue().set("moa:agent:event:" + eventId, "APPLIED", Duration.ofMinutes(1));
         try {
             assertEquals("DUPLICATE", agentEvents.receive(meetingId,
-                    new AgentEventRequest(eventId, connectionId, "AGENT_STATUS_CHANGED", null, json.valueToTree(Map.of("agentStatus", "FAILED")))).disposition());
+                    new AgentEventRequest(eventId, connectionId, "AGENT_STATUS_CHANGED", null, null, json.valueToTree(Map.of("agentStatus", "FAILED")))).disposition());
         } finally {
             redis.delete("moa:agent:event:" + eventId);
         }
@@ -200,8 +200,10 @@ class MeetingAgentTest {
         String eventId = UUID.randomUUID().toString();
         String utteranceId = UUID.randomUUID().toString();
         Map<String, Object> speech = speech(utteranceId);
-        AgentEventRequest event = new AgentEventRequest(eventId, connectionId, "TRANSCRIPT_SEGMENT",
-                Instant.now().toString(), json.valueToTree(speech));
+        Long epoch = meetings.findById(meetingId).orElseThrow().getProcessingEpoch();
+        Map<String, Object> eventBody = Map.of("eventId", eventId, "agentConnectionId", connectionId,
+                "type", "TRANSCRIPT_SEGMENT", "processingEpoch", epoch, "occurredAt", Instant.now().toString(), "payload", speech);
+        AgentEventRequest event = json.readValue(json.writeValueAsString(eventBody), AgentEventRequest.class);
 
         assertEquals("IGNORED", receive(meetingId, "old", "TRANSCRIPT_SEGMENT", speech));
         int before = TransactionSynchronizationManager.getSynchronizations().size();
@@ -240,6 +242,10 @@ class MeetingAgentTest {
         assertEquals(TranscriptType.MEETING_SPEECH, first.getTranscriptType());
         collection.control(meetingId, hostId, "PAUSE");
         assertEquals("IGNORED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", speech("paused")));
+        collection.control(meetingId, hostId, "RESUME");
+        AgentEventRequest stale = new AgentEventRequest(UUID.randomUUID().toString(), connectionId,
+                "TRANSCRIPT_SEGMENT", epoch, null, json.valueToTree(speech("stale")));
+        assertEquals("IGNORED", agentEvents.receive(meetingId, stale).disposition());
     }
 
     @Test
@@ -252,7 +258,9 @@ class MeetingAgentTest {
                 "startedAt", "2026-01-01T00:00:02Z", "endedAt", "2026-01-01T00:00:03Z");
         assertEquals("APPLIED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", later));
         assertEquals("APPLIED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", speech("earlier")));
-        assertEquals("APPLIED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", speech("same-time")));
+        Map<String, Object> identified = new java.util.HashMap<>(speech("same-time"));
+        identified.put("speakerWebexUserId", users.findById(hostId).orElseThrow().getWebexUserId());
+        assertEquals("APPLIED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", identified));
 
         TranscriptSegmentListResponse first = transcripts.listSegments(meetingId, hostId, null, null, 1);
         assertEquals(2, first.getItems().getFirst().getSeq());
@@ -263,6 +271,9 @@ class MeetingAgentTest {
 
         TranscriptSegmentListResponse second = transcripts.listSegments(meetingId, hostId, first.getNextCursor(), null, 200);
         assertEquals(List.of(3, 1), second.getItems().stream().map(segment -> segment.getSeq()).toList());
+        assertEquals("ESTIMATED", second.getItems().getFirst().getSpeakerStatus());
+        assertEquals(participants.requireParticipant(meetingId, hostId).getId().toString(),
+                second.getItems().getFirst().getSpeakerParticipantId());
         assertNull(second.getNextCursor());
 
         TranscriptSegmentListResponse recovery = transcripts.listSegments(meetingId, hostId, null, 1, 1);
@@ -298,8 +309,9 @@ class MeetingAgentTest {
     }
 
     private String receive(UUID meetingId, String connectionId, String type, Map<String, Object> payload) {
+        Long epoch = meetings.findById(meetingId).orElseThrow().getProcessingEpoch();
         String disposition = agentEvents.receive(meetingId,
-                new AgentEventRequest(UUID.randomUUID().toString(), connectionId, type, null, json.valueToTree(payload))).disposition();
+                new AgentEventRequest(UUID.randomUUID().toString(), connectionId, type, epoch, null, json.valueToTree(payload))).disposition();
         database.flush();
         database.clear();
         return disposition;

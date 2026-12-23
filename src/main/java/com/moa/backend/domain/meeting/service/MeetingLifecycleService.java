@@ -20,6 +20,7 @@ public class MeetingLifecycleService {
 
     private final MeetingRepository meetingRepository;
     private final ParticipantService participantService;
+    private final AgentCommandClient commands;
 
     @Transactional
     public MeetingEndResponse endMeeting(UUID meetingId, Long userId) {
@@ -32,6 +33,7 @@ public class MeetingLifecycleService {
                 .filter(row -> row.getProjectId().equals(participant.getProjectId()))
                 .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
         meeting.complete(Instant.now());
+        commands.stopAudioAfterCommit(meeting);
         return new MeetingEndResponse(meeting);
     }
 }

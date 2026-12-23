@@ -6,6 +6,7 @@ import com.moa.backend.domain.meeting.enums.MeetingStatus;
 import com.moa.backend.domain.meeting.enums.VoiceCollectionStatus;
 import com.moa.backend.domain.meeting.service.ParticipantService;
 import com.moa.backend.domain.meeting.service.W01Events;
+import com.moa.backend.domain.meeting.repository.ParticipantRepository;
 import com.moa.backend.domain.transcript.dto.TranscriptSegmentListResponse;
 import com.moa.backend.domain.transcript.dto.TranscriptSegmentResponse;
 import com.moa.backend.domain.transcript.entity.TranscriptSegment;
@@ -36,6 +37,7 @@ public class TranscriptService {
     private final TranscriptSegmentRepository segments;
     private final W01Events events;
     private final ParticipantService participantService;
+    private final ParticipantRepository participants;
 
     @Transactional(readOnly = true)
     public TranscriptSegmentListResponse listSegments(UUID meetingId, Long userId, String cursor, Integer afterSeq, int size) {
@@ -90,19 +92,21 @@ public class TranscriptService {
 
     // M02에서 회의 행을 잠근 트랜잭션 안에서 중복 확인과 순번 할당을 함께 수행한다.
     public String receive(Meeting meeting, AgentEventRequest event) {
-        String connectionId = event.agentConnectionId();
+        String connectionId = event.getAgentConnectionId();
         if (connectionId == null || connectionId.isBlank() || !connectionId.equals(meeting.getAgentConnectionId())
                 || meeting.getMeetingStatus() != MeetingStatus.IN_PROGRESS
-                || meeting.getCollectionStatus() != VoiceCollectionStatus.COLLECTING) {
+                || meeting.getCollectionStatus() != VoiceCollectionStatus.COLLECTING
+                || meeting.getProcessingEpoch() == null
+                || !meeting.getProcessingEpoch().equals(event.getProcessingEpoch())) {
             return "IGNORED";
         }
 
         UUID meetingId = meeting.getMeetingId();
-        String utteranceId = requiredText(event.payload(), "utteranceId");
-        if (event.eventId().length() > MAX_ID_LENGTH || utteranceId.length() > MAX_ID_LENGTH) {
+        String utteranceId = requiredText(event.getPayload(), "utteranceId");
+        if (event.getEventId().length() > MAX_ID_LENGTH || utteranceId.length() > MAX_ID_LENGTH) {
             throw new CustomException(ErrorCode.INVALID_REQUEST);
         }
-        if (segments.existsReport(meetingId, event.eventId(), utteranceId)) {
+        if (segments.existsReport(meetingId, event.getEventId(), utteranceId)) {
             return "DUPLICATE";
         }
 
@@ -114,7 +118,7 @@ public class TranscriptService {
     }
 
     private TranscriptSegment saveSpeech(UUID meetingId, AgentEventRequest event, String utteranceId) {
-        JsonNode payload = event.payload();
+        JsonNode payload = event.getPayload();
         String text = requiredText(payload, "text");
         Instant startedAt = timestamp(payload, "startedAt");
         Instant endedAt = timestamp(payload, "endedAt");
@@ -123,9 +127,19 @@ public class TranscriptService {
         }
 
         int seq = segments.nextSequence(meetingId);
-        TranscriptSegment segment = new TranscriptSegment(meetingId, event.eventId(), utteranceId, seq);
-        segment.recordSpeech(text, startedAt, endedAt);
+        TranscriptSegment segment = new TranscriptSegment(meetingId, event.getEventId(), utteranceId, seq);
+        segment.recordSpeech(text, startedAt, endedAt, findSpeaker(meetingId, payload));
         return segments.save(segment);
+    }
+
+    private Long findSpeaker(UUID meetingId, JsonNode payload) {
+        JsonNode speaker = payload.get("speakerWebexUserId");
+        if (speaker == null || !speaker.isString() || speaker.asString().isBlank()
+                || speaker.asString().length() > MAX_ID_LENGTH || speaker.asString().contains("\0")) {
+            return null;
+        }
+        List<Long> candidates = participants.findSpeakerParticipantIds(meetingId, speaker.asString());
+        return candidates.size() == 1 ? candidates.getFirst() : null;
     }
 
     private Instant timestamp(JsonNode payload, String field) {

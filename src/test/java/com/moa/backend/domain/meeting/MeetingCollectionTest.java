@@ -7,6 +7,7 @@ import com.moa.backend.domain.meeting.dto.MeetingRegistrationRequest;
 import com.moa.backend.domain.meeting.enums.ConsentStatus;
 import com.moa.backend.domain.meeting.enums.VoiceCollectionStatus;
 import com.moa.backend.domain.meeting.service.MeetingCollectionService;
+import com.moa.backend.domain.meeting.service.AgentCommandClient;
 import com.moa.backend.domain.meeting.service.MeetingLifecycleService;
 import com.moa.backend.domain.meeting.service.MeetingQueryService;
 import com.moa.backend.domain.meeting.service.ParticipantService;
@@ -21,6 +22,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -31,6 +33,9 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest
 @Transactional
 class MeetingCollectionTest {
+
+    @MockitoBean
+    AgentCommandClient commands;
 
     private final ProjectService projects;
     private final ProjectMemberService members;

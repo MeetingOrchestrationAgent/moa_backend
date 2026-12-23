@@ -34,6 +34,7 @@ public class MeetingCollectionService {
     private final ParticipantRepository participantRepository;
     private final ParticipantService participantService;
     private final CollectionEvents collectionEvents;
+    private final AgentCommandClient commands;
 
     @Transactional(readOnly = true)
     public boolean consentSatisfied(UUID meetingId) {
@@ -57,6 +58,9 @@ public class MeetingCollectionService {
         if (consent != ConsentStatus.ACCEPTED && meeting.getCollectionStatus() == VoiceCollectionStatus.COLLECTING) {
             meeting.changeCollectionStatus(VoiceCollectionStatus.WAITING_CONSENT);
             reason = consent == ConsentStatus.REVOKED ? "CONSENT_REVOKED" : "CONSENT_DECLINED";
+        }
+        if (consent != ConsentStatus.ACCEPTED && meeting.getCollectionStatus() == VoiceCollectionStatus.WAITING_CONSENT) {
+            commands.stopAudioAfterCommit(meeting);
         }
         collectionEvents.changed(meetingId, meeting.getCollectionStatus(), satisfied, reason);
         return new ConsentResponse(participant.getConsentStatus(), meeting.getCollectionStatus(), satisfied);
@@ -106,7 +110,15 @@ public class MeetingCollectionService {
 
         if (next != current) {
             meeting.changeCollectionStatus(next);
+            if (next == VoiceCollectionStatus.COLLECTING) {
+                commands.setAudioForwarding(meeting, true);
+            }
+            if (next == VoiceCollectionStatus.PAUSED) {
+                commands.stopAudioAfterCommit(meeting);
+            }
             collectionEvents.changed(meetingId, next, satisfied, null);
+        } else if (next == VoiceCollectionStatus.PAUSED) {
+            commands.stopAudioAfterCommit(meeting);
         }
         return new CollectionResponse(next, satisfied);
     }

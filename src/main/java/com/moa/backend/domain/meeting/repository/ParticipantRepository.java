@@ -18,6 +18,16 @@ public interface ParticipantRepository extends JpaRepository<Participant, Long> 
     Optional<Participant> findByIdAndMeetingIdAndProjectId(Long id, UUID meetingId, Long projectId);
 
     @Query("""
+            select participant.id from Participant participant
+            join User account on account.id = participant.userId
+            join ProjectMember membership on membership.id.projectId = participant.projectId
+                and membership.id.userId = participant.userId
+            where participant.meetingId = :meetingId and account.webexUserId = :webexUserId
+                and membership.removedAt is null
+            """)
+    List<Long> findSpeakerParticipantIds(UUID meetingId, String webexUserId);
+
+    @Query("""
             select new com.moa.backend.domain.meeting.dto.MeetingParticipantResponse(participant, account.name)
             from Participant participant join User account on account.id = participant.userId
             where participant.meetingId = :meetingId and participant.projectId = :projectId

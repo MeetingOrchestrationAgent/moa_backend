@@ -29,10 +29,11 @@ public final class TranscriptSegmentResponse {
         seq = segment.getSeq();
         TranscriptStatus status = segment.getTranscriptStatus();
         boolean isGap = status == TranscriptStatus.PAUSED || status == TranscriptStatus.AUDIO_GAP;
-        Long participantId = !isGap && segment.getSpeakerStatus() == SpeakerStatus.MATCHED
+        SpeakerStatus storedSpeakerStatus = segment.getSpeakerStatus();
+        Long participantId = !isGap && (storedSpeakerStatus == SpeakerStatus.MATCHED || storedSpeakerStatus == SpeakerStatus.ESTIMATED)
                 ? segment.getSpeakerParticipantId() : null;
         speakerParticipantId = participantId == null ? null : participantId.toString();
-        speakerStatus = publicSpeakerStatus(isGap, participantId);
+        speakerStatus = publicSpeakerStatus(isGap, participantId, storedSpeakerStatus);
         transcriptType = publicTranscriptType(isGap, segment.getTranscriptType());
         transcriptStatus = isGap ? status.name() : "FINAL";
         text = isGap ? null : segment.getText();
@@ -40,11 +41,14 @@ public final class TranscriptSegmentResponse {
         endedAt = segment.getEndedAt();
     }
 
-    private String publicSpeakerStatus(boolean isGap, Long participantId) {
+    private String publicSpeakerStatus(boolean isGap, Long participantId, SpeakerStatus storedStatus) {
         if (isGap) {
             return "NOT_APPLICABLE";
         }
-        return participantId == null ? "UNKNOWN" : "IDENTIFIED";
+        if (participantId == null) {
+            return "UNKNOWN";
+        }
+        return storedStatus == SpeakerStatus.ESTIMATED ? "ESTIMATED" : "IDENTIFIED";
     }
 
     private String publicTranscriptType(boolean isGap, TranscriptType type) {

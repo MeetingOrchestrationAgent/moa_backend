@@ -44,25 +44,25 @@ public class AgentEventService {
 
     @Transactional
     public AgentEventResponse receive(UUID meetingId, AgentEventRequest event) {
-        if (event == null || isBlank(event.eventId()) || isBlank(event.type())) {
+        if (event == null || isBlank(event.getEventId()) || isBlank(event.getType())) {
             throw new CustomException(ErrorCode.INVALID_REQUEST);
         }
-        if ("TRANSCRIPT_SEGMENT".equals(event.type())) {
+        if ("TRANSCRIPT_SEGMENT".equals(event.getType())) {
             Meeting meeting = lockMeeting(meetingId);
-            return new AgentEventResponse(event.eventId(), transcriptService.receive(meeting, event));
+            return new AgentEventResponse(event.getEventId(), transcriptService.receive(meeting, event));
         }
-        String seenKey = SEEN_PREFIX + event.eventId();
+        String seenKey = SEEN_PREFIX + event.getEventId();
         if (Boolean.TRUE.equals(redis.hasKey(seenKey))) {
-            return new AgentEventResponse(event.eventId(), "DUPLICATE");
+            return new AgentEventResponse(event.getEventId(), "DUPLICATE");
         }
 
         Meeting meeting = lockMeeting(meetingId);
-        String disposition = Objects.equals(event.agentConnectionId(), meeting.getAgentConnectionId())
+        String disposition = Objects.equals(event.getAgentConnectionId(), meeting.getAgentConnectionId())
                 ? apply(meeting, event)
                 : "IGNORED";
 
         W01Events.afterCommit(() -> redis.opsForValue().set(seenKey, disposition, SEEN_TTL));
-        return new AgentEventResponse(event.eventId(), disposition);
+        return new AgentEventResponse(event.getEventId(), disposition);
     }
 
     private Meeting lockMeeting(UUID meetingId) {
@@ -71,11 +71,11 @@ public class AgentEventService {
     }
 
     private String apply(Meeting meeting, AgentEventRequest event) {
-        return switch (event.type()) {
+        return switch (event.getType()) {
             case "AGENT_STATUS_CHANGED" -> {
-                AgentStatus status = agentStatus(event.payload());
+                AgentStatus status = agentStatus(event.getPayload());
                 meeting.changeAgentStatus(status);
-                agentEvents.statusChanged(meeting.getMeetingId(), status, text(event.payload(), "reasonCode"));
+                agentEvents.statusChanged(meeting.getMeetingId(), status, text(event.getPayload(), "reasonCode"));
                 // 봇이 회의에서 나가면 더 들을 수 없으니 수집을 멈춘다. 다시 입장한 뒤 관리자가 시작한다.
                 if (GONE.contains(status) && meeting.getCollectionStatus() != VoiceCollectionStatus.STOPPED) {
                     meeting.changeCollectionStatus(VoiceCollectionStatus.STOPPED);
