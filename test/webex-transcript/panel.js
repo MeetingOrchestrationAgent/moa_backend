@@ -38,7 +38,8 @@ function render() {
     const row = document.createElement('article');
     const meta = document.createElement('small');
     const text = document.createElement('p');
-    const name = people.get(segment.speakerParticipantId) ?? (segment.speakerParticipantId ? '참가자 #' + segment.speakerParticipantId : '화자 미상');
+    const name = people.get(segment.speakerParticipantId) ?? segment.speakerDisplayName
+      ?? (segment.speakerParticipantId ? '참가자 #' + segment.speakerParticipantId : '화자 미상');
     meta.textContent = [segment.startedAt && new Date(segment.startedAt).toLocaleTimeString(), name,
       segment.speakerStatus, live.has(segment.segmentId) ? '실시간 SSE' : 'DB 조회'].filter(Boolean).join(' · ');
     text.textContent = segment.text ?? segment.transcriptStatus;
@@ -72,7 +73,13 @@ function loadPeople(signal) {
 }
 
 function loadTranscripts(signal) {
-  return readPages('/transcripts', (segment) => transcripts.set(segment.segmentId, segment), signal);
+  return readPages('/transcripts', (segment) => {
+    const speakerDisplayName = transcripts.get(segment.segmentId)?.speakerDisplayName;
+    if (speakerDisplayName && live.has(segment.segmentId)) {
+      segment.speakerDisplayName = speakerDisplayName;
+    }
+    transcripts.set(segment.segmentId, segment);
+  }, signal);
 }
 
 async function readEvents(signal) {

@@ -31,6 +31,7 @@ import java.util.UUID;
 public class TranscriptService {
 
     private static final int MAX_ID_LENGTH = 255;
+    private static final int MAX_SPEAKER_DISPLAY_NAME_LENGTH = 255;
     private static final int MAX_PAGE_SIZE = 200;
     private static final String FINAL_EVENT = "TRANSCRIPT_FINAL";
 
@@ -111,9 +112,10 @@ public class TranscriptService {
         }
 
         TranscriptSegment segment = saveSpeech(meetingId, event, utteranceId);
+        String speakerDisplayName = readSpeakerDisplayName(event.getPayload());
         events.publish(meetingId, FINAL_EVENT, Map.of(
                 "utteranceId", utteranceId,
-                "segment", new TranscriptSegmentResponse(segment)));
+                "segment", new TranscriptSegmentResponse(segment, speakerDisplayName)));
         return "APPLIED";
     }
 
@@ -140,6 +142,18 @@ public class TranscriptService {
         }
         List<Long> candidates = participants.findSpeakerParticipantIds(meetingId, speaker.asString());
         return candidates.size() == 1 ? candidates.getFirst() : null;
+    }
+
+    private String readSpeakerDisplayName(JsonNode payload) {
+        JsonNode name = payload.get("speakerDisplayName");
+        if (name == null || !name.isString()) {
+            return null;
+        }
+        String displayName = name.asString().strip();
+        if (displayName.isEmpty() || displayName.length() > MAX_SPEAKER_DISPLAY_NAME_LENGTH || displayName.contains("\0")) {
+            return null;
+        }
+        return displayName;
     }
 
     private Instant timestamp(JsonNode payload, String field) {

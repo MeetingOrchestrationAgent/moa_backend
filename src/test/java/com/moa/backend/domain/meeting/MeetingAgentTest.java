@@ -199,7 +199,8 @@ class MeetingAgentTest {
         String connectionId = meetings.findById(meetingId).orElseThrow().getAgentConnectionId();
         String eventId = UUID.randomUUID().toString();
         String utteranceId = UUID.randomUUID().toString();
-        Map<String, Object> speech = speech(utteranceId);
+        Map<String, Object> speech = new java.util.HashMap<>(speech(utteranceId));
+        speech.put("speakerDisplayName", "Webex 화자");
         Long epoch = meetings.findById(meetingId).orElseThrow().getProcessingEpoch();
         Map<String, Object> eventBody = Map.of("eventId", eventId, "agentConnectionId", connectionId,
                 "type", "TRANSCRIPT_SEGMENT", "processingEpoch", epoch, "occurredAt", Instant.now().toString(), "payload", speech);
@@ -224,6 +225,7 @@ class MeetingAgentTest {
             return utteranceId.equals(payload.path("utteranceId").asString())
                     && segment.path("segmentId").isString() && segment.path("seq").asInt() == 1
                     && segment.path("speakerParticipantId").isNull()
+                    && "Webex 화자".equals(segment.path("speakerDisplayName").asString())
                     && "SPEECH".equals(segment.path("transcriptType").asString())
                     && "FINAL".equals(segment.path("transcriptStatus").asString());
         }));
