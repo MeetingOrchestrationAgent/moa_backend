@@ -5,6 +5,7 @@ import com.moa.backend.domain.meeting.entity.Meeting;
 import com.moa.backend.domain.meeting.entity.Participant;
 import com.moa.backend.domain.meeting.enums.ParticipantRole;
 import com.moa.backend.domain.meeting.repository.MeetingRepository;
+import com.moa.backend.domain.summary.service.MeetingSummaryService;
 import com.moa.backend.global.exception.CustomException;
 import com.moa.backend.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class MeetingLifecycleService {
     private final MeetingRepository meetingRepository;
     private final ParticipantService participantService;
     private final AgentCommandClient commands;
+    private final MeetingSummaryService summaries;
 
     @Transactional
     public MeetingEndResponse endMeeting(UUID meetingId, Long userId) {
@@ -34,6 +36,7 @@ public class MeetingLifecycleService {
                 .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
         meeting.complete(Instant.now());
         commands.stopAudioAfterCommit(meeting);
+        summaries.requestSummary(meetingId);
         return new MeetingEndResponse(meeting);
     }
 }

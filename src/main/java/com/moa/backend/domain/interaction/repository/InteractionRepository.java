@@ -14,6 +14,8 @@ import java.util.UUID;
 
 public interface InteractionRepository extends JpaRepository<Interaction, Long> {
 
+    List<Interaction> findByMeetingIdAndChannelOrderByIdAsc(UUID meetingId, InteractionChannel channel);
+
     List<Interaction> findByMeetingIdAndChannelAndIdLessThanOrderByIdDesc(UUID meetingId, InteractionChannel channel, Long cursor, Pageable pageable);
 
     Optional<Interaction> findByMeetingIdAndChannelAndId(UUID meetingId, InteractionChannel channel, Long id);

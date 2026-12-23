@@ -351,6 +351,7 @@
 - id ( bigint, PK ) : 요약 ID
 - meeting_id ( uuid, FK→meeting.meeting_id, UK )
   : 대상 회의. 회의당 하나
+  - status ( varchar(30), NULL ) : `PENDING | READY | FAILED`. 기존 요약에서 상태가 null이면 READY로 읽는다.
   - summary ( text ) : 회의 요약. "지난 회의에서 뭐 했지?"에 사용
   - 안건별로 요약
   - +) summary 예시

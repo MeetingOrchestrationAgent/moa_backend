@@ -8,6 +8,7 @@ import com.moa.backend.domain.meeting.enums.MeetingStatus;
 import com.moa.backend.domain.meeting.enums.VoiceCollectionStatus;
 import com.moa.backend.domain.meeting.repository.MeetingRepository;
 import com.moa.backend.domain.meeting.repository.ParticipantRepository;
+import com.moa.backend.domain.summary.service.MeetingSummaryService;
 import com.moa.backend.domain.transcript.service.TranscriptService;
 import com.moa.backend.global.exception.CustomException;
 import com.moa.backend.global.exception.ErrorCode;
@@ -36,6 +37,7 @@ public class AgentEventService {
     private static final Set<AgentStatus> GONE = Set.of(AgentStatus.DISCONNECTED, AgentStatus.FAILED);
 
     private final MeetingRepository meetingRepository;
+    private final MeetingSummaryService summaries;
     private final ParticipantRepository participantRepository;
     private final AgentEvents agentEvents;
     private final CollectionEvents collectionEvents;
@@ -94,6 +96,7 @@ public class AgentEventService {
                 }
                 boolean wasCollecting = meeting.getCollectionStatus() != VoiceCollectionStatus.STOPPED;
                 meeting.complete(Instant.now());
+                summaries.requestSummary(meeting.getMeetingId());
                 agentEvents.meetingStatusChanged(meeting);
                 if (wasCollecting) {
                     collectionEvents.changed(meeting.getMeetingId(), VoiceCollectionStatus.STOPPED,
