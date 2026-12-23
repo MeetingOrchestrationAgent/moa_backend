@@ -42,6 +42,23 @@ public class MeetingQueryService {
         return new MeetingDetailResponse(meeting, participant);
     }
 
+    /**
+     * Webex 회의 ID 로 등록된 MOA 회의를 찾는다 (A03).
+     * 등록되지 않은 회의와, 회의가 속한 프로젝트의 활성 멤버가 아닌 사용자는 똑같이 404 를 받는다.
+     * 다른 프로젝트 회의의 존재를 드러내지 않기 위해서다.
+     */
+    public MeetingResponse findByWebex(String webexMeetingId, Long userId) {
+        if (webexMeetingId == null || webexMeetingId.isBlank()) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
+        }
+
+        return meetingRepository.findByWebexMeetingId(webexMeetingId.strip())
+                .filter(meeting -> projectMemberRepository
+                        .findByIdAndRemovedAtIsNull(new ProjectMemberId(meeting.getProjectId(), userId)).isPresent())
+                .map(MeetingResponse::new)
+                .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
+    }
+
     public MeetingListResponse listMeetings(Long projectId, Long userId, String cursor, int size, String meetingStatus) {
         ProjectMemberId membershipId = new ProjectMemberId(projectId, userId);
         if (projectMemberRepository.findByIdAndRemovedAtIsNull(membershipId).isEmpty()) {

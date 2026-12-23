@@ -5,6 +5,7 @@ import com.moa.backend.domain.meeting.dto.MeetingEndResponse;
 import com.moa.backend.domain.meeting.dto.MeetingParticipantListResponse;
 import com.moa.backend.domain.meeting.dto.MeetingParticipantResponse;
 import com.moa.backend.domain.meeting.dto.MeetingParticipantRoleRequest;
+import com.moa.backend.domain.meeting.dto.MeetingResponse;
 import com.moa.backend.domain.meeting.service.MeetingLifecycleService;
 import com.moa.backend.domain.meeting.service.MeetingQueryService;
 import com.moa.backend.domain.meeting.service.ParticipantService;
@@ -33,8 +34,10 @@ public class MeetingController implements MeetingApi {
 
     @GetMapping("/meetings/by-webex")
     @Override
-    public ResponseEntity<Void> findByWebex(@RequestParam String webexMeetingRef) {
-        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+    public MeetingResponse findByWebex(@RequestParam(required = false) String webexMeetingId,
+                                       @RequestParam(required = false) String webexMeetingRef,
+                                       @AuthenticationPrincipal Long userId) {
+        return meetingQueryService.findByWebex(webexMeetingId != null ? webexMeetingId : webexMeetingRef, userId);
     }
 
     @GetMapping("/meetings/{meetingId}/participants")
