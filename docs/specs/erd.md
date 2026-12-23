@@ -210,6 +210,7 @@
 - meeting_id ( uuid, FK→meeting.meeting_id ) : 소속 회의
 - seq ( int ) : meeting 안 발언 순서. 챗봇 대화 이력처럼 순서대로 쌓는 로그
 - speaker_participant_id ( bigint, FK→[participant.id](http://participant.id), NULL ) : 화자. 식별하지 못하면 null
+- speaker_display_name ( varchar(255), NULL ) : 발화 시점의 Webex 표시 이름. 봇이 이름을 제공하면 참가자 연결 여부와 관계없이 저장한다.
 - speaker_status ( varchar, NULL ) :
   `MATCHED | ESTIMATED | UNKNOWN`
   오디오 스트림에 참가자 ID가 없어 추정이 필요. `PAUSED`·`AUDIO_GAP` 행은 null

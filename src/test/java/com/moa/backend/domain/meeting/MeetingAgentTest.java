@@ -239,6 +239,8 @@ class MeetingAgentTest {
         assertEquals(eventId, first.getEventId());
         assertEquals(utteranceId, first.getUtteranceId());
         assertEquals("회의를 시작합니다.", first.getText());
+        assertEquals("Webex 화자", first.getSpeakerDisplayName());
+        assertNull(rows.getLast().getSpeakerDisplayName());
         assertEquals(SpeakerStatus.UNKNOWN, first.getSpeakerStatus());
         assertEquals(TranscriptStatus.ACTIVE, first.getTranscriptStatus());
         assertEquals(TranscriptType.MEETING_SPEECH, first.getTranscriptType());
@@ -257,11 +259,13 @@ class MeetingAgentTest {
         String connectionId = meetings.findById(meetingId).orElseThrow().getAgentConnectionId();
 
         Map<String, Object> later = Map.of("utteranceId", "later", "text", "나중 발화",
-                "startedAt", "2026-01-01T00:00:02Z", "endedAt", "2026-01-01T00:00:03Z");
+                "startedAt", "2026-01-01T00:00:02Z", "endedAt", "2026-01-01T00:00:03Z",
+                "speakerDisplayName", "Webex 게스트");
         assertEquals("APPLIED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", later));
         assertEquals("APPLIED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", speech("earlier")));
         Map<String, Object> identified = new java.util.HashMap<>(speech("same-time"));
         identified.put("speakerWebexUserId", users.findById(hostId).orElseThrow().getWebexUserId());
+        identified.put("speakerDisplayName", "Webex 호스트");
         assertEquals("APPLIED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", identified));
 
         TranscriptSegmentListResponse first = transcripts.listSegments(meetingId, hostId, null, null, 1);
@@ -269,11 +273,14 @@ class MeetingAgentTest {
         assertNotNull(first.getNextCursor());
         assertNull(first.getNextAfterSeq());
         assertNull(first.getItems().getFirst().getSpeakerParticipantId());
+        assertNull(first.getItems().getFirst().getSpeakerDisplayName());
         assertEquals("UNKNOWN", first.getItems().getFirst().getSpeakerStatus());
 
         TranscriptSegmentListResponse second = transcripts.listSegments(meetingId, hostId, first.getNextCursor(), null, 200);
         assertEquals(List.of(3, 1), second.getItems().stream().map(segment -> segment.getSeq()).toList());
         assertEquals("ESTIMATED", second.getItems().getFirst().getSpeakerStatus());
+        assertEquals("Webex 호스트", second.getItems().getFirst().getSpeakerDisplayName());
+        assertEquals("Webex 게스트", second.getItems().getLast().getSpeakerDisplayName());
         assertEquals(participants.requireParticipant(meetingId, hostId).getId().toString(),
                 second.getItems().getFirst().getSpeakerParticipantId());
         assertNull(second.getNextCursor());

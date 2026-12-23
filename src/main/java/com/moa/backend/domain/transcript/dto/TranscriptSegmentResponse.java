@@ -25,10 +25,6 @@ public final class TranscriptSegmentResponse {
     private final Instant endedAt;
 
     public TranscriptSegmentResponse(TranscriptSegment segment) {
-        this(segment, null);
-    }
-
-    public TranscriptSegmentResponse(TranscriptSegment segment, String speakerDisplayName) {
         segmentId = segment.getId().toString();
         meetingId = segment.getMeetingId();
         seq = segment.getSeq();
@@ -38,7 +34,7 @@ public final class TranscriptSegmentResponse {
         Long participantId = !isGap && (storedSpeakerStatus == SpeakerStatus.MATCHED || storedSpeakerStatus == SpeakerStatus.ESTIMATED)
                 ? segment.getSpeakerParticipantId() : null;
         speakerParticipantId = participantId == null ? null : participantId.toString();
-        this.speakerDisplayName = isGap ? null : speakerDisplayName;
+        speakerDisplayName = isGap ? null : segment.getSpeakerDisplayName();
         speakerStatus = publicSpeakerStatus(isGap, participantId, storedSpeakerStatus);
         transcriptType = publicTranscriptType(isGap, segment.getTranscriptType());
         transcriptStatus = isGap ? status.name() : "FINAL";

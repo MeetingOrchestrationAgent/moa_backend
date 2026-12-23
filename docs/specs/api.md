@@ -401,7 +401,7 @@ Embedded Apps SDK 문서는 `getUser()`의 개인 정보가 보호 설정에 따
 - M02 `TRANSCRIPT_SEGMENT`(#23)는 봇이 STT를 완료한 뒤 `payload: {utteranceId, text, startedAt, endedAt, speakerWebexUserId?, speakerDisplayName?}`을 보낸다. 현재 연결의 진행 중인 회의가 `COLLECTING`일 때만 반영한다. 나머지는 `IGNORED`다. 발화 ID와 본문은 공백이 아닌 문자열이며 시작 시각은 종료 시각보다 앞서야 한다. 잘못된 전사 입력은 400이다.
 - 같은 회의에 저장된 `eventId` 또는 `utteranceId`가 다시 들어오면 `DUPLICATE`로 답한다. 전사 외 이벤트는 Redis에 `eventId`를 하루 동안 기록한다.
 - 회의별 순번으로 저장한 뒤 W01 `TRANSCRIPT_FINAL`의 `payload`에 `utteranceId`와 `segment`를 보낸다. 일반 발언은 DB의 `MEETING_SPEECH / ACTIVE`를 API의 `SPEECH / FINAL`로 변환한다. 단일 활성 화자의 Webex 사용자 ID가 현재 회의의 활성 참가자 한 명과 일치하면 해당 ID를 `speakerParticipantId`에 연결하고 `ESTIMATED`를 사용한다. 후보가 복수이거나 참가자와 일치하지 않으면 `speakerParticipantId=null`, `speakerStatus=UNKNOWN`이다.
-- 단일 활성 화자의 Webex 표시 이름이 있으면 참가자 매핑 결과와 관계없이 W01 `TRANSCRIPT_FINAL`에 `speakerDisplayName`으로 전달한다. 이 이름은 실시간 표시 값이며 A16 저장 전사 조회에서는 `null`이다.
+- 단일 활성 화자의 Webex 표시 이름이 있으면 참가자 매핑 결과와 관계없이 `transcript_segment.speaker_display_name`에 저장한다. W01 `TRANSCRIPT_FINAL`과 A16 저장 전사 조회는 이 값을 `speakerDisplayName`으로 반환한다. 화면에서는 A07 참가자 목록의 이름을 우선 사용하고, 참가자 이름을 찾지 못하면 `speakerDisplayName`을 표시한다.
 - A06 시작·재개 시 M01 `SET_AUDIO_FORWARDING`으로 새 수집 세대를 연다. 중지 시 저장 권한을 먼저 닫고 M01로 봇의 입력을 중단한다. M02 전사 보고는 현재 수집 세대와 일치해야 저장한다.
 
 ### M03. 미디어 메시지
