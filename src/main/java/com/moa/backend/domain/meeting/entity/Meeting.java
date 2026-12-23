@@ -36,6 +36,10 @@ public class Meeting {
     @Column(name = "webex_join_url", columnDefinition = "text")
     private String webexJoinUrl;
 
+    // webex_meeting_id 는 회의를 시작할 때마다 바뀌는 instanceId 라 Webex 회의 조회 API 가 받지 않는다.
+    @Column(name = "webex_scheduled_meeting_id")
+    private String webexScheduledMeetingId;
+
     @Column(name = "title", length = 100)
     private String title;
 
@@ -78,6 +82,15 @@ public class Meeting {
         // PostgreSQL의 저장 정밀도에 맞춰 최초 응답과 재요청의 종료 시각을 일치시킨다.
         endedAt = completedAt.truncatedTo(ChronoUnit.MICROS);
         rawTranscriptDeleteAt = endedAt.plus(TRANSCRIPT_RETENTION);
+    }
+
+    /** 처음 시작한 시각만 남긴다. 기록했으면 true */
+    public boolean recordStart(Instant at) {
+        if (startedAt != null) {
+            return false;
+        }
+        startedAt = at.truncatedTo(ChronoUnit.MICROS);
+        return true;
     }
 
     public void recordJoinUrl(String joinUrl) {

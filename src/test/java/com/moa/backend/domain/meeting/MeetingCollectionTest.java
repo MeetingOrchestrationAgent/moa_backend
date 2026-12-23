@@ -132,7 +132,7 @@ class MeetingCollectionTest {
         Long projectId = Long.valueOf(projects.createProject(hostId, "수집 동의").getProjectId());
         members.addMembers(projectId, hostId, List.of(users.findById(memberId).orElseThrow().getEmail()));
         return registration.registerMeeting(projectId, hostId,
-                new MeetingRegistrationRequest("webex-" + UUID.randomUUID(), "수집 회의", null)).getMeetingId();
+                new MeetingRegistrationRequest("webex-" + UUID.randomUUID(), "수집 회의", null, null)).getMeetingId();
     }
 
     private void connectAgent(UUID meetingId) {

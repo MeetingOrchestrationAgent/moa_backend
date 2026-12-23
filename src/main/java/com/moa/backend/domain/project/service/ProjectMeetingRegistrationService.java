@@ -8,6 +8,7 @@ import com.moa.backend.domain.meeting.enums.ParticipantRole;
 import com.moa.backend.domain.meeting.repository.MeetingRepository;
 import com.moa.backend.domain.meeting.repository.ParticipantRepository;
 import com.moa.backend.domain.meeting.service.MeetingAlreadyExistsException;
+import com.moa.backend.domain.meeting.service.WebexJoinUrlResolver;
 import com.moa.backend.global.exception.CustomException;
 import com.moa.backend.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ public class ProjectMeetingRegistrationService {
     private final ProjectService projectService;
     private final MeetingRepository meetingRepository;
     private final ParticipantRepository participantRepository;
+    private final WebexJoinUrlResolver joinUrls;
 
     @Transactional
     public MeetingResponse registerMeeting(Long projectId, Long userId, MeetingRegistrationRequest request) {
@@ -37,9 +39,11 @@ public class ProjectMeetingRegistrationService {
         String webexMeetingId = requireText(request.getWebexMeetingId(), MAX_WEBEX_MEETING_ID_LENGTH);
         String title = requireText(request.getTitle(), MAX_TITLE_LENGTH);
         String webexJoinUrl = validateJoinUrl(request.getWebexJoinUrl());
+        String webexScheduledMeetingId = optionalText(request.getWebexScheduledMeetingId(), MAX_WEBEX_MEETING_ID_LENGTH);
 
         UUID meetingId = UUID.randomUUID();
-        int inserted = meetingRepository.registerIfAbsent(meetingId, projectId, webexMeetingId, webexJoinUrl, title);
+        int inserted = meetingRepository.registerIfAbsent(meetingId, projectId, webexMeetingId, webexScheduledMeetingId,
+                webexJoinUrl, title);
 
         if (inserted == 0) {
             rejectDuplicate(projectId, webexMeetingId);
@@ -47,6 +51,8 @@ public class ProjectMeetingRegistrationService {
 
         Meeting meeting = meetingRepository.findById(meetingId).orElseThrow();
         participantRepository.save(new Participant(meeting, userId, ParticipantRole.HOST));
+        // 초대 링크를 AI 입장 전에도 만들 수 있게 참가 주소를 미리 받아 둔다. 실패하면 나중에 다시 조회한다
+        joinUrls.tryResolve(meeting, userId);
         return new MeetingResponse(meeting);
     }
 
@@ -62,6 +68,13 @@ public class ProjectMeetingRegistrationService {
             throw new CustomException(ErrorCode.INVALID_REQUEST);
         }
         return value.strip();
+    }
+
+    private String optionalText(String value, int maxLength) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return requireText(value, maxLength);
     }
 
     private String validateJoinUrl(String value) {
