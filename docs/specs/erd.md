@@ -204,6 +204,8 @@
 >
 
 - id ( bigint, PK ) : 발언 ID
+- event_id ( varchar(255), NULL ) : 봇의 M02 보고 ID. UNIQUE(meeting_id, event_id)
+- utterance_id ( varchar(255), NULL ) : 봇의 발화 ID. UNIQUE(meeting_id, utterance_id). 기존 행은 두 ID 모두 NULL 허용
 - meeting_id ( uuid, FK→meeting.meeting_id ) : 소속 회의
 - seq ( int ) : meeting 안 발언 순서. 챗봇 대화 이력처럼 순서대로 쌓는 로그
 - speaker_participant_id ( bigint, FK→[participant.id](http://participant.id), NULL ) : 화자. 식별하지 못하면 null

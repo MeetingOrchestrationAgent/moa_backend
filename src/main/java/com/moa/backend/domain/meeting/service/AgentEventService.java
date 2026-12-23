@@ -8,6 +8,7 @@ import com.moa.backend.domain.meeting.enums.MeetingStatus;
 import com.moa.backend.domain.meeting.enums.VoiceCollectionStatus;
 import com.moa.backend.domain.meeting.repository.MeetingRepository;
 import com.moa.backend.domain.meeting.repository.ParticipantRepository;
+import com.moa.backend.domain.transcript.service.TranscriptService;
 import com.moa.backend.global.exception.CustomException;
 import com.moa.backend.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -39,25 +40,34 @@ public class AgentEventService {
     private final AgentEvents agentEvents;
     private final CollectionEvents collectionEvents;
     private final StringRedisTemplate redis;
+    private final TranscriptService transcriptService;
 
     @Transactional
     public AgentEventResponse receive(UUID meetingId, AgentEventRequest event) {
         if (event == null || isBlank(event.eventId()) || isBlank(event.type())) {
             throw new CustomException(ErrorCode.INVALID_REQUEST);
         }
+        if ("TRANSCRIPT_SEGMENT".equals(event.type())) {
+            Meeting meeting = lockMeeting(meetingId);
+            return new AgentEventResponse(event.eventId(), transcriptService.receive(meeting, event));
+        }
         String seenKey = SEEN_PREFIX + event.eventId();
         if (Boolean.TRUE.equals(redis.hasKey(seenKey))) {
             return new AgentEventResponse(event.eventId(), "DUPLICATE");
         }
 
-        Meeting meeting = meetingRepository.findLockedByMeetingId(meetingId)
-                .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
+        Meeting meeting = lockMeeting(meetingId);
         String disposition = Objects.equals(event.agentConnectionId(), meeting.getAgentConnectionId())
                 ? apply(meeting, event)
                 : "IGNORED";
 
         W01Events.afterCommit(() -> redis.opsForValue().set(seenKey, disposition, SEEN_TTL));
         return new AgentEventResponse(event.eventId(), disposition);
+    }
+
+    private Meeting lockMeeting(UUID meetingId) {
+        return meetingRepository.findLockedByMeetingId(meetingId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
     }
 
     private String apply(Meeting meeting, AgentEventRequest event) {
@@ -87,8 +97,6 @@ public class AgentEventService {
                 }
                 yield "APPLIED";
             }
-            // TODO(전사 이슈): TRANSCRIPT_SEGMENT 저장과 W01 TRANSCRIPT_FINAL 전송
-            case "TRANSCRIPT_SEGMENT" -> "IGNORED";
             default -> throw new CustomException(ErrorCode.INVALID_REQUEST);
         };
     }

@@ -261,7 +261,7 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 | A14.                   | `GET /meetings/{meetingId}/interactions`                         | **• v1 : 공개 음성 및 공개 채팅 문답 조회 (화면정의서 7페이지)**                                                  
  • v2 :  개인 채팅 문답 조회 추가 | Query `cursor?, size?, channel?`                                 | `items: Interaction[], nextCursor?`                                                          | React 프론트(브라우저) → Spring Boot | 회의 참가자                                      | 200                           |
 | A15.                   | `GET /meetings/{meetingId}/interactions/{interactionId}`         | 질문·답변·처리 상태·답변 근거를 조회한다.                                                                     | 없음                            | `Interaction` + `evidence: Evidence[]`      | React 프론트(브라우저) → Spring Boot | 문답 열람 권한           | 200 |
-| A16.                   | `GET /meetings/{meetingId}/transcripts`                          | 확정 전사를 발언 순서로 조회하거나 재접속 시 누락 전사를 복구한다. (화면정의서 8페이지)                                          | Query `afterSeq?, size?`      | `items: TranscriptSegment[], nextAfterSeq?` | React 프론트(브라우저) → Spring Boot | 회의 참가자             | 200 |
+| A16.                   | `GET /meetings/{meetingId}/transcripts`                          | 확정 전사를 발언 순서로 조회하거나 재접속 시 누락 전사를 복구한다. (화면정의서 8페이지)                                          | Query `cursor?, afterSeq?, size?`      | `items: TranscriptSegment[], nextCursor?, nextAfterSeq?` | React 프론트(브라우저) → Spring Boot | 회의 참가자             | 200 |
 | A17.                   | `GET /meetings/{meetingId}/summary`                              | 종료 후 요약의 생성 상태와 최신 요약을 조회한다.                                                                 | 없음                            | `status, summary: Summary?, errorCode?`     | React 프론트(브라우저) → Spring Boot | 회의 참가자             | 200 |
 | A20.                   | `DELETE /meetings/{meetingId}`                                   | 종료된 Mate 회의와 전사·AI 대화·답변 근거·요약·참가 기록을 삭제한다. 회의 캐시와 임베딩도 정리한다. 미종료 회의는 409 MEETING_NOT_ENDED. | 없음                            | 없음                                          | React 프론트(브라우저) → Spring Boot | 프로젝트 소유자 또는 회의 관리자 | 204 |
 
@@ -280,8 +280,9 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 - MVP는 회의별 한 건의 질문 잠금을 사용한다. 질문 접수 API의 필수 `Idempotency-Key` 헤더를 동일 참가자·회의·요청에 재사용하면 같은 `interactionId`를 반환한다. 다른 요청이
   잠금을 선점한 경우 `409 INTERACTION_IN_PROGRESS`를 반환한다. 질문자 없는 호출어 문답은 회의 관리자에게 취소 권한을 둔다. 종료된 답변은 취소 요청에서 409를 반환한다.
 - A14.–A15.에서 개인 채팅은 질문자 본인만 열람한다. 채팅 본문과 답변의 실시간 이벤트도 질문자에게만 전송하며 공용 회의 요약 입력에서 제외한다.
-- A16.은 `seq ASC`, `seq > afterSeq`로 읽는다. 기본 `afterSeq=0`이다. `nextAfterSeq=null`은 현재 조회 시점에 다음 페이지가 없음을 뜻한다. 재연결 시
-  클라이언트는 마지막으로 수신한 확정 `seq`를 사용한다. 초안 전사는 이벤트로 전달하고 확정 전사와 구간 마커만 저장한다.
+- A16. 기본 조회는 발화 시작 시각과 구간 ID 오름차순으로 반환한다. 시각이 없는 기존 행은 마지막에 반환한다. 다음 페이지는 응답의 `nextCursor`를 요청의 `cursor`에 그대로 전달한다.
+  재연결 복구에서 `afterSeq`를 명시하면 `seq > afterSeq`를 순번 오름차순으로 반환하고 `nextAfterSeq`로 이어 읽는다. 두 커서를 함께 전달하면 400을 반환한다.
+  페이지 크기는 기본 20, 최대 200이다. 다음 페이지가 없으면 커서가 null이다. 초안 전사는 이벤트로 전달하고 확정 전사와 구간 마커만 저장한다.
 - A17.의 `status`는 `NOT_REQUESTED / PENDING / READY / FAILED`다. 완료 시 `summary`를 반환하고 실패 시 `errorCode`를 반환한다.
   결과는 `Meeting_Summary`에서 읽고 진행·실패는 작업 상태 저장소에서 읽는다.
 - A18.–A19.는 **원문만 조기 삭제하는 범위로 가정한 선택 기능**이다. 회의가 끝나고 요약의 원문 사용이 끝난 후 접수하며 작업 상태 저장소가 필요하다. 기존 회의 전체 데이터 삭제 흐름을 유지하려면 삭제
@@ -349,9 +350,9 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 Embedded Apps SDK 문서는 `getUser()`의 개인 정보가 보호 설정에 따라 원래 값 또는 파생값일 수 있다고 설명한다. SDK에서 읽은 값을 OIDC의 `sub`나 회의 참가자 식별자와 동일하게
 가정하지 않는다. [Embedded Apps API Reference](https://developer.webex.com/docs/embedded-apps-api-reference)
 
-현재 W01은 연결 직후 `READY`를 보내고, 질문 등록과 AI 답변 조각·완료·실패·취소 이벤트를 SSE로 전달한다. 현재 이벤트 이름과 연결 예시는 [회의 채팅 연동 문서](../meeting-chat.md)에서 확인한다.
+현재 W01은 연결 직후 `READY`를 보내고, 질문 등록과 AI 답변 조각·완료·실패·취소 및 확정 전사(`TRANSCRIPT_FINAL`)를 같은 SSE 연결로 전달한다. 연결 예시는 [회의 채팅 연동 문서](../meeting-chat.md)에서 확인한다.
 
-아래는 W01에 추가할 회의 이벤트다.
+아래는 W01 회의 이벤트 목록이다.
 
 | 이벤트 `type`                   | `payload`                                                     | 대상                        |
 |------------------------------|---------------------------------------------------------------|---------------------------|
@@ -397,8 +398,10 @@ Embedded Apps SDK 문서는 `getUser()`의 개인 정보가 보호 설정에 따
 - A04 가 `JOIN` 마다 새 `agentConnectionId` 를 만들어 회의에 저장한다. 이 ID 가 아닌 M02 보고는 `IGNORED` 다.
 - M02 `AGENT_STATUS_CHANGED` 는 저장 뒤 W01 `AGENT_STATUS_CHANGED` 로 알린다. `DISCONNECTED`·`FAILED` 면 수집을 `STOPPED` 로 멈춘다 (`reasonCode: AGENT_DISCONNECTED`).
 - M02 `WEBEX_MEETING_ENDED` 는 회의를 `COMPLETED` 로 바꾸고 W01 `MEETING_STATUS_CHANGED` 로 알린다.
-- M02 `TRANSCRIPT_SEGMENT`(봇 구현, 명세 밖)는 전사 기능 전까지 `IGNORED` 다. `SET_AUDIO_FORWARDING`, `LEAVE`, 나머지 M02 이벤트는 아직 보내거나 처리하지 않는다.
-- 같은 `eventId` 는 Redis 에 하루 동안 기록해 `DUPLICATE` 로 답한다.
+- M02 `TRANSCRIPT_SEGMENT`(#23)는 봇이 STT를 완료한 뒤 `payload: {utteranceId, text, startedAt, endedAt}`을 보낸다. 현재 연결의 진행 중인 회의가 `COLLECTING`일 때만 반영한다. 나머지는 `IGNORED`다. 발화 ID와 본문은 공백이 아닌 문자열이며 시작 시각은 종료 시각보다 앞서야 한다. 잘못된 전사 입력은 400이다.
+- 같은 회의에 저장된 `eventId` 또는 `utteranceId`가 다시 들어오면 `DUPLICATE`로 답한다. 전사 외 이벤트는 Redis에 `eventId`를 하루 동안 기록한다.
+- 회의별 순번으로 저장한 뒤 W01 `TRANSCRIPT_FINAL`의 `payload`에 `utteranceId`와 `segment`를 보낸다. 일반 발언은 DB의 `MEETING_SPEECH / ACTIVE`를 API의 `SPEECH / FINAL`로 변환한다. 현재 봇은 화자를 보내지 않아 `speakerParticipantId=null`, `speakerStatus=UNKNOWN`이다.
+- A06의 M01 `SET_AUDIO_FORWARDING` 전송 및 `processingEpoch` 대조는 후속 작업이다. 같은 연결에서 재개 후 뒤늦게 도착하는 이전 세대 결과는 아직 구분할 수 없다.
 
 ### M03. 미디어 메시지
 
@@ -509,7 +512,7 @@ Spring AI의 채팅 응답 스트리밍, STT 전사 응답의 스트리밍, 실�
 ## 8. 대표 호출 흐름
 
 1. **입장** · MOA `meetingId`를 확보한 활성 프로젝트 멤버는 A21.로 참가 기록을 확보한 뒤 W01.을 구독한다. Webex 회의 컨텍스트 기반 조회(A03.)와 실제 참석 보고(M02.)는 별도 연동 흐름이다.
-2. **전사** · A05. 참가자 동의 → A06. 수집 시작 → M03. SDK에서 Spring Boot로 음성 전달 → J01. STT 처리 및 확정 전사 저장 → W01. 실시간 표시. 재접속 시
+2. **전사** · A05. 참가자 동의 → A06. 수집 시작 → 봇 STT → M02. 확정 전사 수신·저장 → W01. 실시간 표시. M03 → J01은 Spring에서 STT를 수행하는 설계다. 재접속 시
    A16.에서 누락 구간을 읽는다.
 3. **질문** · A12. 버튼/채팅 호출 또는 J02. 호출어 감지 → Spring Boot 질문 잠금 → J03. Spring AI 답변 생성 및 근거 저장 → 음성은 J04. TTS와 SDK 재생, 채팅은
    개인 이벤트 전달 → A15. 답변과 근거 조회.
