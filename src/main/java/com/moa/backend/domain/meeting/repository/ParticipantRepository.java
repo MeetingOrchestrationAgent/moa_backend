@@ -33,4 +33,14 @@ public interface ParticipantRepository extends JpaRepository<Participant, Long> 
             where participant.meetingId = :meetingId and membership.removedAt is null
             """)
     Set<Long> findActiveUserIds(UUID meetingId);
+
+    /** 수집 대상(활성 프로젝트 멤버인 참가자) 중 아직 동의하지 않은 사람 수. 0 이면 전원 동의다. */
+    @Query("""
+            select count(participant) from Participant participant
+            join ProjectMember membership on membership.id.projectId = participant.projectId
+                and membership.id.userId = participant.userId
+            where participant.meetingId = :meetingId and membership.removedAt is null
+                and (participant.consentStatus is null or participant.consentStatus <> com.moa.backend.domain.meeting.enums.ConsentStatus.ACCEPTED)
+            """)
+    long countUnconsented(UUID meetingId);
 }

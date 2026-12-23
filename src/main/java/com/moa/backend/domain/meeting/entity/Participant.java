@@ -1,5 +1,6 @@
 package com.moa.backend.domain.meeting.entity;
 
+import com.moa.backend.domain.meeting.enums.ConsentStatus;
 import com.moa.backend.domain.meeting.enums.ParticipantRole;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -34,6 +35,14 @@ public class Participant {
     @Column(name = "role", length = 30)
     private ParticipantRole role;
 
+    // null 은 기존 행으로 PENDING 과 같다.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "consent_status", length = 30)
+    private ConsentStatus consentStatus;
+
+    @Column(name = "consent_updated_at")
+    private Instant consentUpdatedAt;
+
     @Column(name = "first_joined_at", nullable = false, updatable = false)
     private Instant firstJoinedAt;
 
@@ -50,5 +59,19 @@ public class Participant {
 
     public void changeRole(ParticipantRole role) {
         this.role = role;
+    }
+
+    public ConsentStatus getConsentStatus() {
+        return consentStatus == null ? ConsentStatus.PENDING : consentStatus;
+    }
+
+    public void decideConsent(ConsentStatus decision) {
+        consentStatus = decision;
+        consentUpdatedAt = Instant.now();
+    }
+
+    /** 회의 관리자: 주최자(HOST)와 주최자가 지정한 관리자(ADMIN) */
+    public boolean isMeetingManager() {
+        return role == ParticipantRole.HOST || role == ParticipantRole.ADMIN;
     }
 }

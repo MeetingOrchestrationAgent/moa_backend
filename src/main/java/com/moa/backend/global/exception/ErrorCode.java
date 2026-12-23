@@ -27,6 +27,9 @@ public enum ErrorCode {
     PARTICIPANT_NOT_FOUND(HttpStatus.NOT_FOUND, "PARTICIPANT_NOT_FOUND", "회의 참가자를 찾을 수 없습니다."),
     MEETING_ALREADY_ENDED(HttpStatus.CONFLICT, "MEETING_ALREADY_ENDED", "이미 종료된 회의입니다."),
     MEETING_EXISTS(HttpStatus.CONFLICT, "MEETING_EXISTS", "이미 등록된 Webex 회의입니다."),
+    AGENT_NOT_CONNECTED(HttpStatus.CONFLICT, "AGENT_NOT_CONNECTED", "AI 가 회의에 연결된 뒤 수집할 수 있습니다."),
+    CONSENT_REQUIRED(HttpStatus.CONFLICT, "CONSENT_REQUIRED", "모든 참석자가 동의해야 수집할 수 있습니다."),
+    INVALID_COLLECTION_STATE(HttpStatus.CONFLICT, "INVALID_COLLECTION_STATE", "지금 수집 상태에서는 할 수 없는 요청입니다."),
     INTERACTION_NOT_FOUND(HttpStatus.NOT_FOUND, "INTERACTION_NOT_FOUND", "해당 회의의 문답을 찾을 수 없습니다."),
 
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "요청 형식이 올바르지 않습니다."),

@@ -2,6 +2,7 @@ package com.moa.backend.domain.meeting.entity;
 
 import com.moa.backend.domain.meeting.enums.AgentStatus;
 import com.moa.backend.domain.meeting.enums.MeetingStatus;
+import com.moa.backend.domain.meeting.enums.VoiceCollectionStatus;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -46,6 +47,11 @@ public class Meeting {
     @Column(name = "agent_status", length = 30)
     private AgentStatus agentStatus;
 
+    // null 은 기존 행으로 STOPPED 와 같다.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "collection_status", length = 30)
+    private VoiceCollectionStatus collectionStatus;
+
     @Column(name = "started_at")
     private Instant startedAt;
 
@@ -61,8 +67,17 @@ public class Meeting {
         }
 
         meetingStatus = MeetingStatus.COMPLETED;
+        collectionStatus = VoiceCollectionStatus.STOPPED;
         // PostgreSQL의 저장 정밀도에 맞춰 최초 응답과 재요청의 종료 시각을 일치시킨다.
         endedAt = completedAt.truncatedTo(ChronoUnit.MICROS);
         rawTranscriptDeleteAt = endedAt.plus(TRANSCRIPT_RETENTION);
+    }
+
+    public VoiceCollectionStatus getCollectionStatus() {
+        return collectionStatus == null ? VoiceCollectionStatus.STOPPED : collectionStatus;
+    }
+
+    public void changeCollectionStatus(VoiceCollectionStatus status) {
+        collectionStatus = status;
     }
 }

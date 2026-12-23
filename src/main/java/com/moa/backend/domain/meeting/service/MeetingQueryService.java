@@ -39,7 +39,8 @@ public class MeetingQueryService {
         Participant participant = participantService.requireParticipant(meetingId, userId);
         Meeting meeting = findParticipantMeeting(participant);
 
-        return new MeetingDetailResponse(meeting, participant);
+        boolean consentSatisfied = participantRepository.countUnconsented(meetingId) == 0;
+        return new MeetingDetailResponse(meeting, participant, consentSatisfied);
     }
 
     /**
