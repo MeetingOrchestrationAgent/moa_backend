@@ -140,6 +140,9 @@ meetingId (UUID). 본문 없음. | `{inviteUrl, expiresAt}` | React → Spring B
     
         %% 1. 초대 링크 발급
         Host->>API: I01. POST /meetings/{meetingId}/invites
+        opt 저장된 Webex 입장 URL 없음 (AI 입장 전)
+            API->>API: 발급자의 Webex 토큰으로 GET /v1/meetings/{id} 조회 후 저장
+        end
         API->>API: inviteCode 해시 · meetingId · expiresAt 저장
         alt 검증된 Webex 입장 URL 없음
             API-->>Host: 409 WEBEX_JOIN_URL_UNAVAILABLE
@@ -212,7 +215,8 @@ React 프론트(브라우저) → Spring Boot | 로그인 완료 사용자 | 200
 | I01. | `POST /api/v1/meetings/{meetingId}/invites` | • 공유용 MOA 초대 링크를 발급한다. 초대 링크 복사 버튼은 `inviteUrl`을 복사한다.
 • 서버는 `inviteCode`의 해시, `meetingId`, `expiresAt`을 저장한다.
 • 여러 프로젝트 멤버가 같은 링크를 사용할 수 있으며, 만료 시각에 도달하거나 회의가 종료되면 사용할 수 없다.
-• 실패: 검증된 Webex 입장 URL을 확보할 수 없으면 `409 WEBEX_JOIN_URL_UNAVAILABLE` | Path `meetingId` (UUID). 본문
+• 저장된 Webex 입장 URL이 없으면 발급자의 Webex 토큰으로 Webex 회의를 조회해 저장한 뒤 발급한다 (AI 입장 전에도 발급 가능, moa_backend#34).
+• 실패: 검증된 Webex 입장 URL을 확보할 수 없으면 `409 WEBEX_JOIN_URL_UNAVAILABLE`, 발급자의 Webex 토큰이 없거나 만료되면 `409 WEBEX_REAUTH_REQUIRED` | Path `meetingId` (UUID). 본문
 없음. | `{inviteUrl, expiresAt}` | React → Spring Boot | 프로젝트 소유자 또는 회의 관리자 | 201 |
 | I02. | `GET /join/{inviteCode}` | React 초대 페이지를 연다.
 • **로그인 상태:** I03.을 호출하고, 검증에 성공하면 `webexJoinUrl`로 브라우저를 이동시킨다.
@@ -242,7 +246,7 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 - A22.는 회의 참가 기록의 `participantId`를 받는다. 다른 회의 소속이거나 존재하지 않는 참가 기록은 `404 PARTICIPANT_NOT_FOUND`를 반환한다. `HOST` 부여는 `400 INVALID_REQUEST`, 주최자 기록 변경은 `403 FORBIDDEN`이다.
 
 - A01.의 `webexMeetingId`는 프론트에서 확보한 실제 Webex 회의 발생 건 ID다. 등록자의 ID는 MOA 인증 정보에서 가져오고 활성 프로젝트 멤버인지 검증한다. 등록자는 MOA의 `HOST`로 기록되며 Webex 측 호스트 권한 검증은 별도 연동 범위다.
-- 회의와 주최자 참가 기록은 한 트랜잭션으로 저장한다. 초기 상태는 `IN_PROGRESS`와 `DISCONNECTED`다. `webexJoinUrl`은 선택이며, 제공할 때는 `webex.com` 또는 그 하위 도메인의 HTTPS 참가 주소를 전달한다.
+- 회의와 주최자 참가 기록은 한 트랜잭션으로 저장한다. 초기 상태는 `IN_PROGRESS`와 `DISCONNECTED`다. `webexJoinUrl`은 선택이며, 제공할 때는 `webex.com` 또는 그 하위 도메인의 HTTPS 참가 주소를 전달한다. 제공하지 않으면 등록자의 Webex 토큰으로 한 번 조회해 저장한다. 조회에 실패해도 등록은 성공하고, 초대 링크 발급(I01)이나 AI 입장(A04) 때 다시 조회한다.
 - A01.의 `webexScheduledMeetingId`는 선택이며 Embedded SDK `meeting.id`(예약 회의 ID)다. `webexMeetingId`로 쓰는 `meeting.instanceId`는 회의를 시작할 때마다 새로 생기는 파생 ID라 Webex 회의 조회 API가 받지 않으므로(`400 Invalid meeting id`), A04는 이 값으로 `webLink`를 조회한다.
 - 동일 Webex 회의의 중복 등록은 DB 유니크 제약으로 막고 `409 MEETING_EXISTS`를 반환한다. 기존 `meetingId`는 같은 프로젝트인 경우에만 반환한다.
 - A03.은 MOA 회의를 찾기만 한다. 참가 기록은 만들지 않으므로, 찾은 뒤 A21.로 참가를 등록한다. 다른 프로젝트 회의의 존재를 드러내지 않도록 미등록과 권한 없음을 같은 404로 응답한다.
