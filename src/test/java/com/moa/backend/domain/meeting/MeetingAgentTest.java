@@ -135,6 +135,28 @@ class MeetingAgentTest {
     }
 
     @Test
+    void joinLooksUpJoinUrlWithScheduledMeetingId() {
+        Long hostId = registerUser();
+        UUID meetingId = meetingWithMember(hostId, registerUser(), null, "4fed49727bd946e18d3d3a991cf3cf6b");
+        when(commands.send(any(), anyString(), eq("JOIN"), any()))
+                .thenReturn(new AgentCommandClient.CommandResult("c", true, null));
+
+        try {
+            webexTokens.save(hostId, "webex-token", Instant.now().plus(Duration.ofHours(1)));
+            // webexMeetingId(instanceId)는 Webex 회의 조회 API 가 받지 않으므로 예약 회의 ID 로 조회한다
+            when(webexMeetings.getJoinUrl("webex-token", "4fed49727bd946e18d3d3a991cf3cf6b"))
+                    .thenReturn("https://example.webex.com/meet/scheduled");
+
+            assertTrue(agent.join(meetingId, hostId).started());
+            assertEquals("https://example.webex.com/meet/scheduled",
+                    meetings.findById(meetingId).orElseThrow().getWebexJoinUrl());
+            verify(webexMeetings, times(1)).getJoinUrl(anyString(), anyString());
+        } finally {
+            webexTokens.delete(hostId);
+        }
+    }
+
+    @Test
     void joinRejectedOrExpiredTokenLeavesAgentDisconnected() {
         Long hostId = registerUser();
         UUID meetingId = meetingWithMember(hostId, registerUser(), "https://example.webex.com/meet/saved");
@@ -324,10 +346,15 @@ class MeetingAgentTest {
     }
 
     private UUID meetingWithMember(Long hostId, Long memberId, String joinUrl) {
+        return meetingWithMember(hostId, memberId, joinUrl, null);
+    }
+
+    private UUID meetingWithMember(Long hostId, Long memberId, String joinUrl, String scheduledMeetingId) {
         Long projectId = Long.valueOf(projects.createProject(hostId, "AI 입장").getProjectId());
         members.addMembers(projectId, hostId, List.of(users.findById(memberId).orElseThrow().getEmail()));
         return registration.registerMeeting(projectId, hostId,
-                new MeetingRegistrationRequest("webex-" + UUID.randomUUID(), "AI 회의", joinUrl)).getMeetingId();
+                new MeetingRegistrationRequest("webex-" + UUID.randomUUID(), "AI 회의", joinUrl, scheduledMeetingId))
+                .getMeetingId();
     }
 
     private void assertError(ErrorCode expected, Runnable call) {

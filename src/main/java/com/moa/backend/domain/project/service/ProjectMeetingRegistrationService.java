@@ -37,9 +37,11 @@ public class ProjectMeetingRegistrationService {
         String webexMeetingId = requireText(request.getWebexMeetingId(), MAX_WEBEX_MEETING_ID_LENGTH);
         String title = requireText(request.getTitle(), MAX_TITLE_LENGTH);
         String webexJoinUrl = validateJoinUrl(request.getWebexJoinUrl());
+        String webexScheduledMeetingId = optionalText(request.getWebexScheduledMeetingId(), MAX_WEBEX_MEETING_ID_LENGTH);
 
         UUID meetingId = UUID.randomUUID();
-        int inserted = meetingRepository.registerIfAbsent(meetingId, projectId, webexMeetingId, webexJoinUrl, title);
+        int inserted = meetingRepository.registerIfAbsent(meetingId, projectId, webexMeetingId, webexScheduledMeetingId,
+                webexJoinUrl, title);
 
         if (inserted == 0) {
             rejectDuplicate(projectId, webexMeetingId);
@@ -62,6 +64,13 @@ public class ProjectMeetingRegistrationService {
             throw new CustomException(ErrorCode.INVALID_REQUEST);
         }
         return value.strip();
+    }
+
+    private String optionalText(String value, int maxLength) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return requireText(value, maxLength);
     }
 
     private String validateJoinUrl(String value) {

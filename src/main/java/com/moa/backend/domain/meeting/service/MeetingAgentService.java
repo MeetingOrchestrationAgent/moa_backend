@@ -11,6 +11,7 @@ import com.moa.backend.global.exception.ErrorCode;
 import com.moa.backend.global.security.oauth.WebexMeetingClient;
 import com.moa.backend.global.security.oauth.WebexTokenStore;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientException;
@@ -23,6 +24,7 @@ import java.util.UUID;
  * A04 AI 입장. 회의 관리자가 요청하면 봇에 M01 JOIN 을 보낸다.
  * 회의 행을 잠근 채 명령을 보내므로, 봇의 첫 M02 보고는 새 연결 ID 가 저장된 뒤에 처리된다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MeetingAgentService {
@@ -57,7 +59,7 @@ public class MeetingAgentService {
 
         String joinUrl = meeting.getWebexJoinUrl();
         if (joinUrl == null || joinUrl.isBlank()) {
-            joinUrl = lookupJoinUrl(userId, meeting.getWebexMeetingId());
+            joinUrl = lookupJoinUrl(userId, lookupMeetingId(meeting));
             meeting.recordJoinUrl(joinUrl);
         }
 
@@ -81,8 +83,18 @@ public class MeetingAgentService {
             webexTokens.delete(userId);
             throw new CustomException(ErrorCode.WEBEX_REAUTH_REQUIRED);
         } catch (RestClientException exception) {
-            // 회의 호스트가 아니거나 Webex 에 없는 회의
+            // 회의 호스트가 아니거나 Webex 에 없는 회의. 응답 코드가 없으면 원인을 알 수 없어 로그로 남긴다.
+            log.warn("Webex 회의 조회 실패 webexMeetingId={} cause={}", webexMeetingId, exception.getMessage());
             throw new CustomException(ErrorCode.WEBEX_JOIN_URL_UNAVAILABLE);
         }
+    }
+
+    /** 예약 회의 ID 를 받지 않은 예전 등록은 webexMeetingId 로 조회한다. */
+    private String lookupMeetingId(Meeting meeting) {
+        String scheduledMeetingId = meeting.getWebexScheduledMeetingId();
+        if (scheduledMeetingId == null || scheduledMeetingId.isBlank()) {
+            return meeting.getWebexMeetingId();
+        }
+        return scheduledMeetingId;
     }
 }

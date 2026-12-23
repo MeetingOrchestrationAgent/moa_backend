@@ -105,11 +105,11 @@ U01.–U03.은 서버 주도 Authorization Code + PKCE 설계안이다. 서버�
 
 | ID                                        | Method · URL                            | 비고                            | Request body 및 Query                   | Response body                   | 호출 방향                         | 권한      | 성공  |
 |-------------------------------------------|-----------------------------------------|-------------------------------|----------------------------------------|---------------------------------|-------------------------------|---------|-----|
-| A01. | `POST /projects/{projectId}/meetings` | 프론트가 전달한 Webex 회의를 프로젝트에 연결하고 로그인한 등록자를 MOA 회의의 HOST로 기록한다. | `webexMeetingId, title, webexJoinUrl?` | `Meeting` | React 프론트(브라우저) → Spring Boot | 활성 프로젝트 멤버 | 201 |
+| A01. | `POST /projects/{projectId}/meetings` | 프론트가 전달한 Webex 회의를 프로젝트에 연결하고 로그인한 등록자를 MOA 회의의 HOST로 기록한다. | `webexMeetingId, title, webexJoinUrl?, webexScheduledMeetingId?` | `Meeting` | React 프론트(브라우저) → Spring Boot | 활성 프로젝트 멤버 | 201 |
 | A10.                                      | `GET /projects/{projectId}/meetings`    | 내 참가 기록이 있는 프로젝트 회의 목록을 조회한다. | Query `cursor?, size?, meetingStatus?` | `items: Meeting[], nextCursor?` | React 프론트(브라우저) → Spring Boot | 프로젝트 멤버 | 200 |
 | A02.                                      | `GET /meetings/{meetingId}`             | DB 회의 정보와 현재 연결 상태를 조회한다.     | 없음                                     | `MeetingDetail`                 | React 프론트(브라우저) → Spring Boot | 회의 참가자  | 200 |
 | A03. | `GET /meetings/by-webex` | 임베디드 앱이 Embedded SDK 로 받은 Webex 회의 ID 로 등록된 MOA 회의를 찾는다. 미등록 회의와 프로젝트 멤버가 아닌 사용자는 모두 `404 MEETING_NOT_FOUND`. | Query `webexMeetingId` (이전 이름 `webexMeetingRef`) | `Meeting` | React 프론트(브라우저) → Spring Boot | 회의가 속한 프로젝트의 활성 멤버 | 200 |
-| A04. | `POST /meetings/{meetingId}/agent/join` | AI 봇을 회의에 들여보낸다. 봇에 M01 `JOIN` 을 보내고 `202 CONNECTING`, 이미 입장 중이거나 연결돼 있으면 명령 없이 `200`. 봇이 들어갈 주소는 저장된 `webexJoinUrl` 을 쓰고, 없으면 요청자의 Webex 토큰으로 `GET /v1/meetings/{id}` 의 `webLink` 를 읽어 저장한다 (moa_backend#21). 오류 `409 WEBEX_REAUTH_REQUIRED`(다시 로그인), `409 WEBEX_JOIN_URL_UNAVAILABLE`, `409 AGENT_JOIN_REJECTED`, `503 BOT_UNAVAILABLE`. | 없음 | `meetingId, agentStatus` | React 프론트(브라우저) → Spring Boot | 회의 관리자 (`HOST`, `ADMIN`) | 202 / 200 |
+| A04. | `POST /meetings/{meetingId}/agent/join` | AI 봇을 회의에 들여보낸다. 봇에 M01 `JOIN` 을 보내고 `202 CONNECTING`, 이미 입장 중이거나 연결돼 있으면 명령 없이 `200`. 봇이 들어갈 주소는 저장된 `webexJoinUrl` 을 쓰고, 없으면 요청자의 Webex 토큰으로 `GET /v1/meetings/{id}` 의 `webLink` 를 읽어 저장한다 (moa_backend#21). `{id}` 는 A01 에서 받은 `webexScheduledMeetingId` 이고, 없으면 `webexMeetingId` 다 (moa_backend#26). 오류 `409 WEBEX_REAUTH_REQUIRED`(다시 로그인), `409 WEBEX_JOIN_URL_UNAVAILABLE`, `409 AGENT_JOIN_REJECTED`, `503 BOT_UNAVAILABLE`. | 없음 | `meetingId, agentStatus` | React 프론트(브라우저) → Spring Boot | 회의 관리자 (`HOST`, `ADMIN`) | 202 / 200 |
 | A05. | `POST /meetings/{meetingId}/consent` | 내 음성 수집 동의·거절·철회. 거절·철회하면 수집 중이던 회의는 `WAITING_CONSENT` 로 멈춘다. | `{decision}` (`ACCEPTED`, `DECLINED`, `REVOKED`) | `myConsent, collectionStatus, consentSatisfied` | React 프론트(브라우저) → Spring Boot | 회의 참가자 | 200 |
 | A06. | `POST /meetings/{meetingId}/collection` | 음성 수집 시작·일시중지·재개. `START` 는 `STOPPED`, `RESUME` 은 `PAUSED`·`WAITING_CONSENT`, `PAUSE` 는 `COLLECTING` 에서 쓴다. | `{action}` (`START`, `PAUSE`, `RESUME`) | `collectionStatus, consentSatisfied` | React 프론트(브라우저) → Spring Boot | 회의 관리자 (`HOST`, `ADMIN`) | 200 |
 | A07. | `GET /meetings/{meetingId}/participants` | 회의 참여자 목록 조회 |
@@ -243,6 +243,7 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 
 - A01.의 `webexMeetingId`는 프론트에서 확보한 실제 Webex 회의 발생 건 ID다. 등록자의 ID는 MOA 인증 정보에서 가져오고 활성 프로젝트 멤버인지 검증한다. 등록자는 MOA의 `HOST`로 기록되며 Webex 측 호스트 권한 검증은 별도 연동 범위다.
 - 회의와 주최자 참가 기록은 한 트랜잭션으로 저장한다. 초기 상태는 `IN_PROGRESS`와 `DISCONNECTED`다. `webexJoinUrl`은 선택이며, 제공할 때는 `webex.com` 또는 그 하위 도메인의 HTTPS 참가 주소를 전달한다.
+- A01.의 `webexScheduledMeetingId`는 선택이며 Embedded SDK `meeting.id`(예약 회의 ID)다. `webexMeetingId`로 쓰는 `meeting.instanceId`는 회의를 시작할 때마다 새로 생기는 파생 ID라 Webex 회의 조회 API가 받지 않으므로(`400 Invalid meeting id`), A04는 이 값으로 `webLink`를 조회한다.
 - 동일 Webex 회의의 중복 등록은 DB 유니크 제약으로 막고 `409 MEETING_EXISTS`를 반환한다. 기존 `meetingId`는 같은 프로젝트인 경우에만 반환한다.
 - A03.은 MOA 회의를 찾기만 한다. 참가 기록은 만들지 않으므로, 찾은 뒤 A21.로 참가를 등록한다. 다른 프로젝트 회의의 존재를 드러내지 않도록 미등록과 권한 없음을 같은 404로 응답한다.
 - A03.의 참석자 확인은 검증된 Webex 참가자 매핑을 전제로 한다. 앱 실행이나 클라이언트의 Webex ID 제출만으로 참가 권한을 주지 않는다. MVP는 프로젝트 멤버만 MOA 대상으로 삼는다. 혼합
@@ -296,6 +297,7 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 ```
 {
   "webexMeetingId": "webex-occurrence-01",
+  "webexScheduledMeetingId": "4fed49727bd946e18d3d3a991cf3cf6b",
   "webexJoinUrl": "https://example.webex.com/meet/team",
   "title": "Webex AI Agent 스프린트 회의"
 }
