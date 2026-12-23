@@ -36,6 +36,10 @@ public class Meeting {
     @Column(name = "webex_join_url", columnDefinition = "text")
     private String webexJoinUrl;
 
+    // webex_meeting_id 는 회의를 시작할 때마다 바뀌는 instanceId 라 Webex 회의 조회 API 가 받지 않는다.
+    @Column(name = "webex_scheduled_meeting_id")
+    private String webexScheduledMeetingId;
+
     @Column(name = "title", length = 100)
     private String title;
 

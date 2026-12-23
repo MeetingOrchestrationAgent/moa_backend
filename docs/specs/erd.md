@@ -76,6 +76,7 @@
 - project_id ( bigint, FK→[project.id](http://project.id) ) : 소속 프로젝트
 - webex_meeting_id ( varchar, UK ) : 프론트가 확보한 실제 Webex 회의 발생 건 ID. MOA 회의 연결과 중복 등록 방지에 사용
 - webex_join_url ( text, NULL ) : 재참가에 사용할 Webex HTTPS 참가 주소. A01 에서 받지 못했으면 A04 가 Webex `webLink` 를 조회해 저장한다
+- webex_scheduled_meeting_id ( varchar, NULL ) : Embedded SDK `meeting.id`(예약 회의 ID). A04 가 Webex 회의 조회에 쓴다. 없으면 webex_meeting_id 로 조회한다
 - title ( varchar ) : 회의 제목
 - meeting_status ( varchar ) : 회의의 상태
     - +) meeting_status type
