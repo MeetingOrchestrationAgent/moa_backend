@@ -21,7 +21,8 @@ public interface AgentEventApi {
                     - `AGENT_STATUS_CHANGED`: AI 상태를 저장하고 SSE 로 알립니다. `DISCONNECTED`·`FAILED` 면 수집을 멈춥니다.
                     - `WEBEX_MEETING_ENDED`: 회의를 종료하고 SSE `MEETING_STATUS_CHANGED` 로 알립니다.
                     - `TRANSCRIPT_SEGMENT`: 수집 중인 회의의 확정 전사를 저장하고 SSE `TRANSCRIPT_FINAL`로 알립니다.
-                      payload는 utteranceId, text, startedAt, endedAt을 포함합니다. 시각은 UTC ISO 8601입니다.
+                      현재 processingEpoch를 보내야 합니다. payload는 utteranceId, text, startedAt, endedAt을 포함합니다.
+                      시각은 UTC ISO 8601입니다. 단일 활성 화자 후보의 Webex 사용자 ID는 speakerWebexUserId로 전달합니다.
                       같은 회의에서 eventId 또는 utteranceId가 중복되면 DUPLICATE를 반환합니다.
                     """
     )

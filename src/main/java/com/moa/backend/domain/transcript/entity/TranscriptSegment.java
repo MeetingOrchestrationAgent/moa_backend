@@ -70,11 +70,12 @@ public class TranscriptSegment {
         this.seq = seq;
     }
 
-    public void recordSpeech(String text, Instant startedAt, Instant endedAt) {
+    public void recordSpeech(String text, Instant startedAt, Instant endedAt, Long estimatedSpeakerId) {
         this.text = text;
         this.startedAt = startedAt;
         this.endedAt = endedAt;
-        speakerStatus = SpeakerStatus.UNKNOWN;
+        speakerParticipantId = estimatedSpeakerId;
+        speakerStatus = estimatedSpeakerId == null ? SpeakerStatus.UNKNOWN : SpeakerStatus.ESTIMATED;
         transcriptType = TranscriptType.MEETING_SPEECH;
         transcriptStatus = TranscriptStatus.ACTIVE;
     }

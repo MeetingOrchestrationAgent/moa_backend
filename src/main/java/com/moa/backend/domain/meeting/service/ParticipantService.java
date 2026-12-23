@@ -29,6 +29,7 @@ public class ParticipantService {
     private final UserRepository userRepository;
     private final MeetingRepository meetingRepository;
     private final CollectionEvents collectionEvents;
+    private final AgentCommandClient commands;
 
     public Participant requireParticipant(UUID meetingId, Long userId) {
         Participant participant = participantRepository.findByMeetingIdAndUserId(meetingId, userId)
@@ -65,6 +66,7 @@ public class ParticipantService {
             return;
         }
         meeting.changeCollectionStatus(VoiceCollectionStatus.WAITING_CONSENT);
+        commands.stopAudioAfterCommit(meeting);
         boolean satisfied = participantRepository.countUnconsented(meeting.getMeetingId()) == 0;
         collectionEvents.changed(meeting.getMeetingId(), VoiceCollectionStatus.WAITING_CONSENT, satisfied, "NEW_PARTICIPANT");
     }

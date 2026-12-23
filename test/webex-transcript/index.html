@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOA · Webex 실회의 테스트</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#17302d;font:16px/1.55 system-ui,sans-serif}
+main{max-width:920px;margin:auto;padding:28px 18px}h1,h2,p{margin:0 0 12px}
+section{background:#fff;border:1px solid #ccdbd7;border-radius:12px;padding:18px;margin-bottom:14px}
+form,.actions{display:flex;gap:9px;flex-wrap:wrap;align-items:end}label{display:grid;gap:3px;flex:1;min-width:185px}
+input,button{font:inherit;padding:7px 10px;border:1px solid #a9bdb8;border-radius:6px;color:inherit}
+button{background:#ebf6f1;cursor:pointer}button:disabled{opacity:.45;cursor:default}details{margin-top:12px}
+article{border-top:1px solid #d8e3df;padding:12px 0}article p{margin:3px 0;white-space:pre-wrap}
+small{color:#46645e}#error{color:#9b2a1b}#connection{font-weight:650}#login{color:#16634e}
+</style>
+<main>
+<h1>Webex 실회의 전사 테스트</h1>
+<section>
+<p><a id="login" href="http://localhost:8080/api/v1/auth/webex/start">MOA에 Webex 계정으로 로그인</a> <span id="auth"></span></p>
+<form id="tokenForm">
+<label>MOA 액세스 토큰<input id="token" type="password" autocomplete="off" placeholder="이미 로그인한 경우 토큰 입력"></label>
+<button>토큰 적용</button>
+</form>
+</section>
+<section>
+<h2>회의 연결</h2>
+<form id="urlForm">
+<label>Webex 회의 링크<input id="webexUrl" type="url" required placeholder="https://...webex.com/meet/..."></label>
+<button id="createRoom">테스트 회의 만들고 봇 입장</button>
+</form>
+<p><small>MOA 로그인 후 참가자 동의를 받고 시작하세요. URL마다 임시 테스트 프로젝트와 회의가 DB에 생성됩니다.</small></p>
+<details><summary>기존 MOA 회의 열기</summary>
+<form id="meetingForm">
+<label>MOA 회의 ID<input id="meetingId" required placeholder="회의 UUID"></label>
+<button>회의 열기 · SSE 연결</button>
+</form>
+</details>
+</section>
+<section>
+<h2>봇과 수집</h2>
+<p id="connection" role="status">회의를 열어 주세요.</p>
+<p id="error" role="alert"></p>
+<div class="actions" id="actions">
+<button data-action="participants/me">내 참가 등록</button>
+<button data-action="consent" data-value="ACCEPTED">수집 동의</button>
+<button data-action="agent/join">봇 입장</button>
+<button data-action="collection" data-value="START">수집 시작</button>
+<button data-action="collection" data-value="PAUSE">일시중지</button>
+<button data-action="collection" data-value="RESUME">재개</button>
+<button id="refresh">저장 전사 확인</button>
+</div>
+</section>
+<section>
+<h2>발화자 및 전사</h2>
+<p><small>발화 시각 · 참가자 이름 · 화자 상태 · 실시간 수신 여부를 표시합니다.</small></p>
+<div id="segments"></div>
+</section>
+</main>
+<script type="module" src="/panel.js"></script>
+</html>

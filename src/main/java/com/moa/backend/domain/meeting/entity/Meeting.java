@@ -56,6 +56,9 @@ public class Meeting {
     @Column(name = "agent_connection_id", length = 64)
     private String agentConnectionId;
 
+    @Column(name = "processing_epoch")
+    private Long processingEpoch;
+
     @Column(name = "started_at")
     private Instant startedAt;
 
@@ -71,7 +74,7 @@ public class Meeting {
         }
 
         meetingStatus = MeetingStatus.COMPLETED;
-        collectionStatus = VoiceCollectionStatus.STOPPED;
+        changeCollectionStatus(VoiceCollectionStatus.STOPPED);
         // PostgreSQL의 저장 정밀도에 맞춰 최초 응답과 재요청의 종료 시각을 일치시킨다.
         endedAt = completedAt.truncatedTo(ChronoUnit.MICROS);
         rawTranscriptDeleteAt = endedAt.plus(TRANSCRIPT_RETENTION);
@@ -96,6 +99,10 @@ public class Meeting {
     }
 
     public void changeCollectionStatus(VoiceCollectionStatus status) {
+        if ((getCollectionStatus() == VoiceCollectionStatus.COLLECTING) != (status == VoiceCollectionStatus.COLLECTING)) {
+            long previous = processingEpoch == null ? 0 : processingEpoch;
+            processingEpoch = Math.max(System.currentTimeMillis(), previous + 1);
+        }
         collectionStatus = status;
     }
 }
