@@ -13,7 +13,11 @@ import java.util.UUID;
 
 @Entity
 @Getter
-@Table(name = "transcript_segment", uniqueConstraints = @UniqueConstraint(columnNames = {"meeting_id", "seq"}))
+@Table(name = "transcript_segment", uniqueConstraints = {
+        @UniqueConstraint(columnNames = {"meeting_id", "seq"}),
+        @UniqueConstraint(name = "uk_transcript_meeting_event", columnNames = {"meeting_id", "event_id"}),
+        @UniqueConstraint(name = "uk_transcript_meeting_utterance", columnNames = {"meeting_id", "utterance_id"})
+})
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class TranscriptSegment {
 
@@ -24,6 +28,12 @@ public class TranscriptSegment {
     // meeting.meeting_id 참조
     @Column(name = "meeting_id", nullable = false)
     private UUID meetingId;
+
+    @Column(name = "event_id")
+    private String eventId;
+
+    @Column(name = "utterance_id")
+    private String utteranceId;
 
     // participant.id 참조
     @Column(name = "speaker_participant_id")
@@ -52,4 +62,20 @@ public class TranscriptSegment {
 
     @Column(name = "ended_at")
     private Instant endedAt;
+
+    public TranscriptSegment(UUID meetingId, String eventId, String utteranceId, int seq) {
+        this.meetingId = meetingId;
+        this.eventId = eventId;
+        this.utteranceId = utteranceId;
+        this.seq = seq;
+    }
+
+    public void recordSpeech(String text, Instant startedAt, Instant endedAt) {
+        this.text = text;
+        this.startedAt = startedAt;
+        this.endedAt = endedAt;
+        speakerStatus = SpeakerStatus.UNKNOWN;
+        transcriptType = TranscriptType.MEETING_SPEECH;
+        transcriptStatus = TranscriptStatus.ACTIVE;
+    }
 }

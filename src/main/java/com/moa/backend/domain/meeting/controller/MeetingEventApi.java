@@ -25,6 +25,7 @@ public interface MeetingEventApi {
                     - `AI_DONE`: 답변 완료 및 출처
                     - `INTERACTION_FAILED`: 답변 생성 실패
                     - `INTERACTION_CANCELED`: 답변 생성 중단
+                    - `TRANSCRIPT_FINAL`: 저장된 확정 전사. W01 공통 이벤트의 payload에 utteranceId와 segment를 전달합니다.
 
                     ```text
                     event: AI_CHUNK

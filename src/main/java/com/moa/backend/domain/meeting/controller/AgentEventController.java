@@ -8,12 +8,7 @@ import com.moa.backend.global.exception.CustomException;
 import com.moa.backend.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -41,8 +36,10 @@ public class AgentEventController implements AgentEventApi {
                 || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
             throw new CustomException(ErrorCode.UNAUTHENTICATED);
         }
+
         byte[] given = authorization.substring(7).strip().getBytes(StandardCharsets.UTF_8);
         byte[] expected = agentProperties.getServiceToken().getBytes(StandardCharsets.UTF_8);
+
         if (!MessageDigest.isEqual(given, expected)) {
             throw new CustomException(ErrorCode.UNAUTHENTICATED);
         }

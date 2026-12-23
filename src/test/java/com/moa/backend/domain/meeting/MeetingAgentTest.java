@@ -12,11 +12,18 @@ import com.moa.backend.domain.meeting.service.AgentCommandClient;
 import com.moa.backend.domain.meeting.service.AgentEventService;
 import com.moa.backend.domain.meeting.service.MeetingAgentService;
 import com.moa.backend.domain.meeting.service.MeetingCollectionService;
+import com.moa.backend.domain.meeting.service.MeetingEvents;
 import com.moa.backend.domain.meeting.service.MeetingQueryService;
 import com.moa.backend.domain.meeting.service.ParticipantService;
 import com.moa.backend.domain.project.service.ProjectMeetingRegistrationService;
 import com.moa.backend.domain.project.service.ProjectMemberService;
 import com.moa.backend.domain.project.service.ProjectService;
+import com.moa.backend.domain.transcript.entity.TranscriptSegment;
+import com.moa.backend.domain.transcript.dto.TranscriptSegmentListResponse;
+import com.moa.backend.domain.transcript.enums.SpeakerStatus;
+import com.moa.backend.domain.transcript.enums.TranscriptStatus;
+import com.moa.backend.domain.transcript.enums.TranscriptType;
+import com.moa.backend.domain.transcript.service.TranscriptService;
 import com.moa.backend.domain.user.entity.User;
 import com.moa.backend.domain.user.repository.UserRepository;
 import com.moa.backend.global.exception.CustomException;
@@ -30,6 +37,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
@@ -52,6 +62,8 @@ class MeetingAgentTest {
     AgentCommandClient commands;
     @MockitoBean
     WebexMeetingClient webexMeetings;
+    @MockitoBean
+    MeetingEvents meetingEvents;
 
     @Autowired
     ProjectService projects;
@@ -67,6 +79,8 @@ class MeetingAgentTest {
     MeetingAgentService agent;
     @Autowired
     AgentEventService agentEvents;
+    @Autowired
+    TranscriptService transcripts;
     @Autowired
     MeetingCollectionService collection;
     @Autowired
@@ -176,6 +190,111 @@ class MeetingAgentTest {
         assertNotNull(ended.getEndedAt());
         assertEquals("IGNORED", receive(meetingId, connectionId, "WEBEX_MEETING_ENDED", Map.of()));
         assertError(ErrorCode.MEETING_ALREADY_ENDED, () -> agent.join(meetingId, hostId));
+    }
+
+    @Test
+    void savesBotSpeechOnceAndPublishesFinalAfterCommit() {
+        Long hostId = registerUser();
+        UUID meetingId = collectingMeeting(hostId);
+        String connectionId = meetings.findById(meetingId).orElseThrow().getAgentConnectionId();
+        String eventId = UUID.randomUUID().toString();
+        String utteranceId = UUID.randomUUID().toString();
+        Map<String, Object> speech = speech(utteranceId);
+        AgentEventRequest event = new AgentEventRequest(eventId, connectionId, "TRANSCRIPT_SEGMENT",
+                Instant.now().toString(), json.valueToTree(speech));
+
+        assertEquals("IGNORED", receive(meetingId, "old", "TRANSCRIPT_SEGMENT", speech));
+        int before = TransactionSynchronizationManager.getSynchronizations().size();
+        assertEquals("APPLIED", agentEvents.receive(meetingId, event).disposition());
+        database.flush();
+        database.clear();
+        assertEquals("DUPLICATE", agentEvents.receive(meetingId, event).disposition());
+        assertEquals("DUPLICATE", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", speech));
+        verifyNoInteractions(meetingEvents);
+
+        // 테스트 트랜잭션은 롤백하므로 이번 전사에 등록된 커밋 콜백만 실행한다.
+        List<TransactionSynchronization> callbacks = TransactionSynchronizationManager.getSynchronizations();
+        assertEquals(before + 1, callbacks.size());
+        callbacks.getLast().afterCommit();
+        verify(meetingEvents).publish(eq(meetingId), eq("TRANSCRIPT_FINAL"), argThat(data -> {
+            JsonNode payload = json.valueToTree(data).path("payload");
+            JsonNode segment = payload.path("segment");
+            return utteranceId.equals(payload.path("utteranceId").asString())
+                    && segment.path("segmentId").isString() && segment.path("seq").asInt() == 1
+                    && segment.path("speakerParticipantId").isNull()
+                    && "SPEECH".equals(segment.path("transcriptType").asString())
+                    && "FINAL".equals(segment.path("transcriptStatus").asString());
+        }));
+
+        assertEquals("APPLIED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", speech("next")));
+        List<TranscriptSegment> rows = database.createQuery("""
+                select s from TranscriptSegment s where s.meetingId = :meetingId order by s.seq
+                """, TranscriptSegment.class).setParameter("meetingId", meetingId).getResultList();
+        assertEquals(List.of(1, 2), rows.stream().map(TranscriptSegment::getSeq).toList());
+        TranscriptSegment first = rows.getFirst();
+        assertEquals(eventId, first.getEventId());
+        assertEquals(utteranceId, first.getUtteranceId());
+        assertEquals("회의를 시작합니다.", first.getText());
+        assertEquals(SpeakerStatus.UNKNOWN, first.getSpeakerStatus());
+        assertEquals(TranscriptStatus.ACTIVE, first.getTranscriptStatus());
+        assertEquals(TranscriptType.MEETING_SPEECH, first.getTranscriptType());
+        collection.control(meetingId, hostId, "PAUSE");
+        assertEquals("IGNORED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", speech("paused")));
+    }
+
+    @Test
+    void listsSpeechChronologicallyAndRecoversBySequence() {
+        Long hostId = registerUser();
+        UUID meetingId = collectingMeeting(hostId);
+        String connectionId = meetings.findById(meetingId).orElseThrow().getAgentConnectionId();
+
+        Map<String, Object> later = Map.of("utteranceId", "later", "text", "나중 발화",
+                "startedAt", "2026-01-01T00:00:02Z", "endedAt", "2026-01-01T00:00:03Z");
+        assertEquals("APPLIED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", later));
+        assertEquals("APPLIED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", speech("earlier")));
+        assertEquals("APPLIED", receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", speech("same-time")));
+
+        TranscriptSegmentListResponse first = transcripts.listSegments(meetingId, hostId, null, null, 1);
+        assertEquals(2, first.getItems().getFirst().getSeq());
+        assertNotNull(first.getNextCursor());
+        assertNull(first.getNextAfterSeq());
+        assertNull(first.getItems().getFirst().getSpeakerParticipantId());
+        assertEquals("UNKNOWN", first.getItems().getFirst().getSpeakerStatus());
+
+        TranscriptSegmentListResponse second = transcripts.listSegments(meetingId, hostId, first.getNextCursor(), null, 200);
+        assertEquals(List.of(3, 1), second.getItems().stream().map(segment -> segment.getSeq()).toList());
+        assertNull(second.getNextCursor());
+
+        TranscriptSegmentListResponse recovery = transcripts.listSegments(meetingId, hostId, null, 1, 1);
+        assertEquals(2, recovery.getItems().getFirst().getSeq());
+        assertEquals(2, recovery.getNextAfterSeq());
+        assertTrue(transcripts.listSegments(meetingId, hostId, null, 3, 20).getItems().isEmpty());
+        Long outsiderId = registerUser();
+        assertError(ErrorCode.FORBIDDEN, () -> transcripts.listSegments(meetingId, outsiderId, null, null, 20));
+    }
+
+    @Test
+    void rejectsReversedSpeechInterval() {
+        UUID meetingId = collectingMeeting(registerUser());
+        String connectionId = meetings.findById(meetingId).orElseThrow().getAgentConnectionId();
+        Map<String, Object> invalid = new java.util.HashMap<>(speech("invalid"));
+        invalid.put("endedAt", "2026-01-01T00:00:00Z");
+        assertError(ErrorCode.INVALID_REQUEST, () -> receive(meetingId, connectionId, "TRANSCRIPT_SEGMENT", invalid));
+    }
+
+    private UUID collectingMeeting(Long hostId) {
+        UUID meetingId = meetingWithMember(hostId, registerUser(), "https://example.webex.com/meet/saved");
+        Meeting meeting = meetings.findById(meetingId).orElseThrow();
+        meeting.startAgentConnection(UUID.randomUUID().toString());
+        meeting.changeAgentStatus(AgentStatus.CONNECTED);
+        collection.decideConsent(meetingId, hostId, "ACCEPTED");
+        collection.control(meetingId, hostId, "START");
+        return meetingId;
+    }
+
+    private Map<String, Object> speech(String utteranceId) {
+        return Map.of("utteranceId", utteranceId, "text", "회의를 시작합니다.",
+                "startedAt", "2026-01-01T00:00:01Z", "endedAt", "2026-01-01T00:00:02Z");
     }
 
     private String receive(UUID meetingId, String connectionId, String type, Map<String, Object> payload) {
