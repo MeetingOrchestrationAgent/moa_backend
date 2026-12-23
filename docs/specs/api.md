@@ -108,6 +108,7 @@ U01.–U03.은 서버 주도 Authorization Code + PKCE 설계안이다. 서버�
 | A01. | `POST /projects/{projectId}/meetings` | 프론트가 전달한 Webex 회의를 프로젝트에 연결하고 로그인한 등록자를 MOA 회의의 HOST로 기록한다. | `webexMeetingId, title, webexJoinUrl?` | `Meeting` | React 프론트(브라우저) → Spring Boot | 활성 프로젝트 멤버 | 201 |
 | A10.                                      | `GET /projects/{projectId}/meetings`    | 내 참가 기록이 있는 프로젝트 회의 목록을 조회한다. | Query `cursor?, size?, meetingStatus?` | `items: Meeting[], nextCursor?` | React 프론트(브라우저) → Spring Boot | 프로젝트 멤버 | 200 |
 | A02.                                      | `GET /meetings/{meetingId}`             | DB 회의 정보와 현재 연결 상태를 조회한다.     | 없음                                     | `MeetingDetail`                 | React 프론트(브라우저) → Spring Boot | 회의 참가자  | 200 |
+| A03. | `GET /meetings/by-webex` | 임베디드 앱이 Embedded SDK 로 받은 Webex 회의 ID 로 등록된 MOA 회의를 찾는다. 미등록 회의와 프로젝트 멤버가 아닌 사용자는 모두 `404 MEETING_NOT_FOUND`. | Query `webexMeetingId` (이전 이름 `webexMeetingRef`) | `Meeting` | React 프론트(브라우저) → Spring Boot | 회의가 속한 프로젝트의 활성 멤버 | 200 |
 | A04.                                      | `POST /meetings/{meetingId}/agent/join` | ***• AI 선수 입장***              
 
 • 처리 중에는 202,
@@ -242,6 +243,7 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 - A01.의 `webexMeetingId`는 프론트에서 확보한 실제 Webex 회의 발생 건 ID다. 등록자의 ID는 MOA 인증 정보에서 가져오고 활성 프로젝트 멤버인지 검증한다. 등록자는 MOA의 `HOST`로 기록되며 Webex 측 호스트 권한 검증은 별도 연동 범위다.
 - 회의와 주최자 참가 기록은 한 트랜잭션으로 저장한다. 초기 상태는 `IN_PROGRESS`와 `DISCONNECTED`다. `webexJoinUrl`은 선택이며, 제공할 때는 `webex.com` 또는 그 하위 도메인의 HTTPS 참가 주소를 전달한다.
 - 동일 Webex 회의의 중복 등록은 DB 유니크 제약으로 막고 `409 MEETING_EXISTS`를 반환한다. 기존 `meetingId`는 같은 프로젝트인 경우에만 반환한다.
+- A03.은 MOA 회의를 찾기만 한다. 참가 기록은 만들지 않으므로, 찾은 뒤 A21.로 참가를 등록한다. 다른 프로젝트 회의의 존재를 드러내지 않도록 미등록과 권한 없음을 같은 404로 응답한다.
 - A03.의 참석자 확인은 검증된 Webex 참가자 매핑을 전제로 한다. 앱 실행이나 클라이언트의 Webex ID 제출만으로 참가 권한을 주지 않는다. MVP는 프로젝트 멤버만 MOA 대상으로 삼는다. 혼합
   오디오에서 게스트 또는 미식별 참가자의 음성을 배제할 수 없으면 수집을 막고 관리자에게 `UNVERIFIED_ATTENDEE` 상태를 표시한다.
 - A05.–A06.은 현재 수집 대상 전원 동의를 기본 정책으로 가정한다. 새 미동의 참석자 입장·동의 철회·참석 확인 실패 시 수집을 중단하고 대기 상태로 전환한다. 동의 조건 복구 후 관리자가 재개한다.
