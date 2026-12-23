@@ -27,6 +27,9 @@ public interface MeetingEventApi {
                     - `INTERACTION_CANCELED`: 답변 생성 중단
                     - `TRANSCRIPT_FINAL`: 저장된 확정 전사. W01 공통 이벤트의 payload에 utteranceId와 segment를 전달합니다.
 
+                    15초마다 주석 `:ping` 을 보냅니다. 프록시를 거치면 서버가 구독을 끝내도(30분) 알 수 없으므로,
+                    클라이언트는 한동안 아무것도 받지 못하면 다시 연결하고 놓친 내용을 다시 읽어야 합니다.
+
                     ```text
                     event: AI_CHUNK
                     data: {"interactionId":101,"offset":0,"delta":"이번 회의에서 "}

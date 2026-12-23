@@ -48,6 +48,7 @@ public class MeetingInviteService {
     private final ParticipantRepository participantRepository;
     private final ProjectJoinRequestService joinRequestService;
     private final AuthProperties authProperties;
+    private final WebexJoinUrlResolver joinUrls;
 
     @Transactional
     public MeetingInviteResponse createInvite(UUID meetingId, Long requesterId) {
@@ -55,6 +56,8 @@ public class MeetingInviteService {
                 .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
         requireInvitePermission(meeting, requesterId);
         requireOpenMeeting(meeting);
+        // AI 입장 전이라 참가 주소가 없으면 링크를 만드는 사람의 Webex 토큰으로 받아 저장한다
+        joinUrls.resolve(meeting, requesterId);
         requireJoinUrl(meeting);
 
         String code = UUID.randomUUID().toString();

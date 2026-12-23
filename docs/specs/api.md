@@ -105,11 +105,11 @@ U01.–U03.은 서버 주도 Authorization Code + PKCE 설계안이다. 서버�
 
 | ID                                        | Method · URL                            | 비고                            | Request body 및 Query                   | Response body                   | 호출 방향                         | 권한      | 성공  |
 |-------------------------------------------|-----------------------------------------|-------------------------------|----------------------------------------|---------------------------------|-------------------------------|---------|-----|
-| A01. | `POST /projects/{projectId}/meetings` | 프론트가 전달한 Webex 회의를 프로젝트에 연결하고 로그인한 등록자를 MOA 회의의 HOST로 기록한다. | `webexMeetingId, title, webexJoinUrl?` | `Meeting` | React 프론트(브라우저) → Spring Boot | 활성 프로젝트 멤버 | 201 |
+| A01. | `POST /projects/{projectId}/meetings` | 프론트가 전달한 Webex 회의를 프로젝트에 연결하고 로그인한 등록자를 MOA 회의의 HOST로 기록한다. | `webexMeetingId, title, webexJoinUrl?, webexScheduledMeetingId?` | `Meeting` | React 프론트(브라우저) → Spring Boot | 활성 프로젝트 멤버 | 201 |
 | A10.                                      | `GET /projects/{projectId}/meetings`    | 내 참가 기록이 있는 프로젝트 회의 목록을 조회한다. | Query `cursor?, size?, meetingStatus?` | `items: Meeting[], nextCursor?` | React 프론트(브라우저) → Spring Boot | 프로젝트 멤버 | 200 |
 | A02.                                      | `GET /meetings/{meetingId}`             | DB 회의 정보와 현재 연결 상태를 조회한다.     | 없음                                     | `MeetingDetail`                 | React 프론트(브라우저) → Spring Boot | 회의 참가자  | 200 |
 | A03. | `GET /meetings/by-webex` | 임베디드 앱이 Embedded SDK 로 받은 Webex 회의 ID 로 등록된 MOA 회의를 찾는다. 미등록 회의와 프로젝트 멤버가 아닌 사용자는 모두 `404 MEETING_NOT_FOUND`. | Query `webexMeetingId` (이전 이름 `webexMeetingRef`) | `Meeting` | React 프론트(브라우저) → Spring Boot | 회의가 속한 프로젝트의 활성 멤버 | 200 |
-| A04. | `POST /meetings/{meetingId}/agent/join` | AI 봇을 회의에 들여보낸다. 봇에 M01 `JOIN` 을 보내고 `202 CONNECTING`, 이미 입장 중이거나 연결돼 있으면 명령 없이 `200`. 봇이 들어갈 주소는 저장된 `webexJoinUrl` 을 쓰고, 없으면 요청자의 Webex 토큰으로 `GET /v1/meetings/{id}` 의 `webLink` 를 읽어 저장한다 (moa_backend#21). 오류 `409 WEBEX_REAUTH_REQUIRED`(다시 로그인), `409 WEBEX_JOIN_URL_UNAVAILABLE`, `409 AGENT_JOIN_REJECTED`, `503 BOT_UNAVAILABLE`. | 없음 | `meetingId, agentStatus` | React 프론트(브라우저) → Spring Boot | 회의 관리자 (`HOST`, `ADMIN`) | 202 / 200 |
+| A04. | `POST /meetings/{meetingId}/agent/join` | AI 봇을 회의에 들여보낸다. 봇에 M01 `JOIN` 을 보내고 `202 CONNECTING`, 이미 입장 중이거나 연결돼 있으면 명령 없이 `200`. 봇이 들어갈 주소는 저장된 `webexJoinUrl` 을 쓰고, 없으면 요청자의 Webex 토큰으로 `GET /v1/meetings/{id}` 의 `webLink` 를 읽어 저장한다 (moa_backend#21). `{id}` 는 A01 에서 받은 `webexScheduledMeetingId` 이고, 없으면 `webexMeetingId` 다 (moa_backend#26). 오류 `409 WEBEX_REAUTH_REQUIRED`(다시 로그인), `409 WEBEX_JOIN_URL_UNAVAILABLE`, `409 AGENT_JOIN_REJECTED`, `503 BOT_UNAVAILABLE`. | 없음 | `meetingId, agentStatus` | React 프론트(브라우저) → Spring Boot | 회의 관리자 (`HOST`, `ADMIN`) | 202 / 200 |
 | A05. | `POST /meetings/{meetingId}/consent` | 내 음성 수집 동의·거절·철회. 거절·철회하면 수집 중이던 회의는 `WAITING_CONSENT` 로 멈춘다. | `{decision}` (`ACCEPTED`, `DECLINED`, `REVOKED`) | `myConsent, collectionStatus, consentSatisfied` | React 프론트(브라우저) → Spring Boot | 회의 참가자 | 200 |
 | A06. | `POST /meetings/{meetingId}/collection` | 음성 수집 시작·일시중지·재개. `START` 는 `STOPPED`, `RESUME` 은 `PAUSED`·`WAITING_CONSENT`, `PAUSE` 는 `COLLECTING` 에서 쓴다. | `{action}` (`START`, `PAUSE`, `RESUME`) | `collectionStatus, consentSatisfied` | React 프론트(브라우저) → Spring Boot | 회의 관리자 (`HOST`, `ADMIN`) | 200 |
 | A07. | `GET /meetings/{meetingId}/participants` | 회의 참여자 목록 조회 |
@@ -140,6 +140,9 @@ meetingId (UUID). 본문 없음. | `{inviteUrl, expiresAt}` | React → Spring B
     
         %% 1. 초대 링크 발급
         Host->>API: I01. POST /meetings/{meetingId}/invites
+        opt 저장된 Webex 입장 URL 없음 (AI 입장 전)
+            API->>API: 발급자의 Webex 토큰으로 GET /v1/meetings/{id} 조회 후 저장
+        end
         API->>API: inviteCode 해시 · meetingId · expiresAt 저장
         alt 검증된 Webex 입장 URL 없음
             API-->>Host: 409 WEBEX_JOIN_URL_UNAVAILABLE
@@ -212,7 +215,8 @@ React 프론트(브라우저) → Spring Boot | 로그인 완료 사용자 | 200
 | I01. | `POST /api/v1/meetings/{meetingId}/invites` | • 공유용 MOA 초대 링크를 발급한다. 초대 링크 복사 버튼은 `inviteUrl`을 복사한다.
 • 서버는 `inviteCode`의 해시, `meetingId`, `expiresAt`을 저장한다.
 • 여러 프로젝트 멤버가 같은 링크를 사용할 수 있으며, 만료 시각에 도달하거나 회의가 종료되면 사용할 수 없다.
-• 실패: 검증된 Webex 입장 URL을 확보할 수 없으면 `409 WEBEX_JOIN_URL_UNAVAILABLE` | Path `meetingId` (UUID). 본문
+• 저장된 Webex 입장 URL이 없으면 발급자의 Webex 토큰으로 Webex 회의를 조회해 저장한 뒤 발급한다 (AI 입장 전에도 발급 가능, moa_backend#34).
+• 실패: 검증된 Webex 입장 URL을 확보할 수 없으면 `409 WEBEX_JOIN_URL_UNAVAILABLE`, 발급자의 Webex 토큰이 없거나 만료되면 `409 WEBEX_REAUTH_REQUIRED` | Path `meetingId` (UUID). 본문
 없음. | `{inviteUrl, expiresAt}` | React → Spring Boot | 프로젝트 소유자 또는 회의 관리자 | 201 |
 | I02. | `GET /join/{inviteCode}` | React 초대 페이지를 연다.
 • **로그인 상태:** I03.을 호출하고, 검증에 성공하면 `webexJoinUrl`로 브라우저를 이동시킨다.
@@ -242,7 +246,8 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 - A22.는 회의 참가 기록의 `participantId`를 받는다. 다른 회의 소속이거나 존재하지 않는 참가 기록은 `404 PARTICIPANT_NOT_FOUND`를 반환한다. `HOST` 부여는 `400 INVALID_REQUEST`, 주최자 기록 변경은 `403 FORBIDDEN`이다.
 
 - A01.의 `webexMeetingId`는 프론트에서 확보한 실제 Webex 회의 발생 건 ID다. 등록자의 ID는 MOA 인증 정보에서 가져오고 활성 프로젝트 멤버인지 검증한다. 등록자는 MOA의 `HOST`로 기록되며 Webex 측 호스트 권한 검증은 별도 연동 범위다.
-- 회의와 주최자 참가 기록은 한 트랜잭션으로 저장한다. 초기 상태는 `IN_PROGRESS`와 `DISCONNECTED`다. `webexJoinUrl`은 선택이며, 제공할 때는 `webex.com` 또는 그 하위 도메인의 HTTPS 참가 주소를 전달한다.
+- 회의와 주최자 참가 기록은 한 트랜잭션으로 저장한다. 초기 상태는 `IN_PROGRESS`와 `DISCONNECTED`다. `webexJoinUrl`은 선택이며, 제공할 때는 `webex.com` 또는 그 하위 도메인의 HTTPS 참가 주소를 전달한다. 제공하지 않으면 등록자의 Webex 토큰으로 한 번 조회해 저장한다. 조회에 실패해도 등록은 성공하고, 초대 링크 발급(I01)이나 AI 입장(A04) 때 다시 조회한다.
+- A01.의 `webexScheduledMeetingId`는 선택이며 Embedded SDK `meeting.id`(예약 회의 ID)다. `webexMeetingId`로 쓰는 `meeting.instanceId`는 회의를 시작할 때마다 새로 생기는 파생 ID라 Webex 회의 조회 API가 받지 않으므로(`400 Invalid meeting id`), A04는 이 값으로 `webLink`를 조회한다.
 - 동일 Webex 회의의 중복 등록은 DB 유니크 제약으로 막고 `409 MEETING_EXISTS`를 반환한다. 기존 `meetingId`는 같은 프로젝트인 경우에만 반환한다.
 - A03.은 MOA 회의를 찾기만 한다. 참가 기록은 만들지 않으므로, 찾은 뒤 A21.로 참가를 등록한다. 다른 프로젝트 회의의 존재를 드러내지 않도록 미등록과 권한 없음을 같은 404로 응답한다.
 - A03.의 참석자 확인은 검증된 Webex 참가자 매핑을 전제로 한다. 앱 실행이나 클라이언트의 Webex ID 제출만으로 참가 권한을 주지 않는다. MVP는 프로젝트 멤버만 MOA 대상으로 삼는다. 혼합
@@ -296,6 +301,7 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 ```
 {
   "webexMeetingId": "webex-occurrence-01",
+  "webexScheduledMeetingId": "4fed49727bd946e18d3d3a991cf3cf6b",
   "webexJoinUrl": "https://example.webex.com/meet/team",
   "title": "Webex AI Agent 스프린트 회의"
 }
@@ -350,6 +356,8 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 Embedded Apps SDK 문서는 `getUser()`의 개인 정보가 보호 설정에 따라 원래 값 또는 파생값일 수 있다고 설명한다. SDK에서 읽은 값을 OIDC의 `sub`나 회의 참가자 식별자와 동일하게
 가정하지 않는다. [Embedded Apps API Reference](https://developer.webex.com/docs/embedded-apps-api-reference)
 
+W01 구독은 30분 뒤 서버가 끝내고, 그 사이 15초마다 주석 `:ping` 을 보낸다. Vite·ngrok 같은 프록시는 서버가 끝낸 스트림을 클라이언트에 알리지 않을 수 있으므로, 클라이언트는 한동안(프론트 45초) 아무것도 받지 못하면 다시 연결하고 놓친 내용을 다시 읽는다 (moa_backend#32).
+
 현재 W01은 연결 직후 `READY`를 보내고, 질문 등록과 AI 답변 조각·완료·실패·취소 및 확정 전사(`TRANSCRIPT_FINAL`)를 같은 SSE 연결로 전달한다. 연결 예시는 [회의 채팅 연동 문서](../meeting-chat.md)에서 확인한다.
 
 아래는 W01 회의 이벤트 목록이다.
@@ -399,6 +407,7 @@ Embedded Apps SDK 문서는 `getUser()`의 개인 정보가 보호 설정에 따
 - M02 `AGENT_STATUS_CHANGED` 는 저장 뒤 W01 `AGENT_STATUS_CHANGED` 로 알린다. `DISCONNECTED`·`FAILED` 면 수집을 `STOPPED` 로 멈춘다 (`reasonCode: AGENT_DISCONNECTED`).
 - M02 `WEBEX_MEETING_ENDED` 는 회의를 `COMPLETED` 로 바꾸고 W01 `MEETING_STATUS_CHANGED` 로 알린다.
 - M02 `TRANSCRIPT_SEGMENT`(#23)는 봇이 STT를 완료한 뒤 `payload: {utteranceId, text, startedAt, endedAt, speakerWebexUserId?, speakerDisplayName?}`을 보낸다. 현재 연결의 진행 중인 회의가 `COLLECTING`일 때만 반영한다. 나머지는 `IGNORED`다. 발화 ID와 본문은 공백이 아닌 문자열이며 시작 시각은 종료 시각보다 앞서야 한다. 잘못된 전사 입력은 400이다.
+
 - 같은 회의에 저장된 `eventId` 또는 `utteranceId`가 다시 들어오면 `DUPLICATE`로 답한다. 전사 외 이벤트는 Redis에 `eventId`를 하루 동안 기록한다.
 - 회의별 순번으로 저장한 뒤 W01 `TRANSCRIPT_FINAL`의 `payload`에 `utteranceId`와 `segment`를 보낸다. 일반 발언은 DB의 `MEETING_SPEECH / ACTIVE`를 API의 `SPEECH / FINAL`로 변환한다. 단일 활성 화자의 Webex 사용자 ID가 현재 회의의 활성 참가자 한 명과 일치하면 해당 ID를 `speakerParticipantId`에 연결하고 `ESTIMATED`를 사용한다. 후보가 복수이거나 참가자와 일치하지 않으면 `speakerParticipantId=null`, `speakerStatus=UNKNOWN`이다.
 - 단일 활성 화자의 Webex 표시 이름이 있으면 참가자 매핑 결과와 관계없이 `transcript_segment.speaker_display_name`에 저장한다. W01 `TRANSCRIPT_FINAL`과 A16 저장 전사 조회는 이 값을 `speakerDisplayName`으로 반환한다. 화면에서는 A07 참가자 목록의 이름을 우선 사용하고, 참가자 이름을 찾지 못하면 `speakerDisplayName`을 표시한다.

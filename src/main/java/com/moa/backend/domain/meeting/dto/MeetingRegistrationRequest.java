@@ -16,4 +16,7 @@ public final class MeetingRegistrationRequest {
 
     @Schema(description = "Webex 참가용 HTTPS URL")
     private final String webexJoinUrl;
+
+    @Schema(description = "Embedded SDK meeting.id (예약 회의 ID). webexJoinUrl 이 없을 때 AI 입장(A04)이 이 값으로 Webex webLink 를 조회한다")
+    private final String webexScheduledMeetingId;
 }

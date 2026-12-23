@@ -8,12 +8,9 @@ import com.moa.backend.domain.meeting.enums.MeetingStatus;
 import com.moa.backend.domain.meeting.repository.MeetingRepository;
 import com.moa.backend.global.exception.CustomException;
 import com.moa.backend.global.exception.ErrorCode;
-import com.moa.backend.global.security.oauth.WebexMeetingClient;
-import com.moa.backend.global.security.oauth.WebexTokenStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestClientException;
 
 import java.util.Map;
 import java.util.Set;
@@ -31,8 +28,7 @@ public class MeetingAgentService {
 
     private final MeetingRepository meetingRepository;
     private final ParticipantService participantService;
-    private final WebexTokenStore webexTokens;
-    private final WebexMeetingClient webexMeetings;
+    private final WebexJoinUrlResolver joinUrls;
     private final AgentCommandClient commands;
     private final AgentEvents agentEvents;
 
@@ -55,11 +51,7 @@ public class MeetingAgentService {
             return new JoinResult(new AgentJoinResponse(meetingId, meeting.getAgentStatus()), false);
         }
 
-        String joinUrl = meeting.getWebexJoinUrl();
-        if (joinUrl == null || joinUrl.isBlank()) {
-            joinUrl = lookupJoinUrl(userId, meeting.getWebexMeetingId());
-            meeting.recordJoinUrl(joinUrl);
-        }
+        String joinUrl = joinUrls.resolve(meeting, userId);
 
         String connectionId = UUID.randomUUID().toString();
         meeting.startAgentConnection(connectionId);
@@ -70,19 +62,5 @@ public class MeetingAgentService {
         }
         agentEvents.statusChanged(meetingId, AgentStatus.CONNECTING, null);
         return new JoinResult(new AgentJoinResponse(meetingId, AgentStatus.CONNECTING), true);
-    }
-
-    private String lookupJoinUrl(Long userId, String webexMeetingId) {
-        String token = webexTokens.find(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.WEBEX_REAUTH_REQUIRED));
-        try {
-            return webexMeetings.getJoinUrl(token, webexMeetingId);
-        } catch (WebexMeetingClient.Unauthorized exception) {
-            webexTokens.delete(userId);
-            throw new CustomException(ErrorCode.WEBEX_REAUTH_REQUIRED);
-        } catch (RestClientException exception) {
-            // 회의 호스트가 아니거나 Webex 에 없는 회의
-            throw new CustomException(ErrorCode.WEBEX_JOIN_URL_UNAVAILABLE);
-        }
     }
 }

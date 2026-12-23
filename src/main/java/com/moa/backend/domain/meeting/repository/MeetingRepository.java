@@ -22,11 +22,14 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID> {
 
     @Modifying
     @Query(value = """
-            INSERT INTO meeting (meeting_id, project_id, webex_meeting_id, webex_join_url, title, meeting_status, agent_status)
-            VALUES (:meetingId, :projectId, :webexMeetingId, :webexJoinUrl, :title, 'IN_PROGRESS', 'DISCONNECTED')
+            INSERT INTO meeting (meeting_id, project_id, webex_meeting_id, webex_scheduled_meeting_id, webex_join_url, title,
+                meeting_status, agent_status)
+            VALUES (:meetingId, :projectId, :webexMeetingId, :webexScheduledMeetingId, :webexJoinUrl, :title,
+                'IN_PROGRESS', 'DISCONNECTED')
             ON CONFLICT (webex_meeting_id) DO NOTHING
             """, nativeQuery = true)
-    int registerIfAbsent(UUID meetingId, Long projectId, String webexMeetingId, String webexJoinUrl, String title);
+    int registerIfAbsent(UUID meetingId, Long projectId, String webexMeetingId, String webexScheduledMeetingId,
+                         String webexJoinUrl, String title);
 
     @Query("""
             select meeting from Meeting meeting join Participant participant on participant.meetingId = meeting.meetingId
