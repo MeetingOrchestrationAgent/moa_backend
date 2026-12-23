@@ -67,7 +67,8 @@ public class WebexOAuthConfig {
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .redirectUri(properties.getRedirectUri().toString())
-                .scope("openid", "email", "profile", "spark:people_read")
+                // meeting:schedules_read 는 AI 입장(A04)에서 봇이 들어갈 회의 주소를 읽는 데 쓴다.
+                .scope("openid", "email", "profile", "spark:people_read", "meeting:schedules_read")
                 .authorizationUri("https://webexapis.com/v1/authorize")
                 .tokenUri("https://webexapis.com/v1/access_token")
                 .userInfoUri("https://webexapis.com/v1/userinfo")

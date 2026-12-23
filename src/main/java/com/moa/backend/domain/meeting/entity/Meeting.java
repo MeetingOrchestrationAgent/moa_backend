@@ -52,6 +52,10 @@ public class Meeting {
     @Column(name = "collection_status", length = 30)
     private VoiceCollectionStatus collectionStatus;
 
+    // 지금 봇 연결의 ID. A04 입장 명령마다 새로 만들고, M02 보고가 이 연결의 것인지 가린다.
+    @Column(name = "agent_connection_id", length = 64)
+    private String agentConnectionId;
+
     @Column(name = "started_at")
     private Instant startedAt;
 
@@ -71,6 +75,20 @@ public class Meeting {
         // PostgreSQL의 저장 정밀도에 맞춰 최초 응답과 재요청의 종료 시각을 일치시킨다.
         endedAt = completedAt.truncatedTo(ChronoUnit.MICROS);
         rawTranscriptDeleteAt = endedAt.plus(TRANSCRIPT_RETENTION);
+    }
+
+    public void recordJoinUrl(String joinUrl) {
+        webexJoinUrl = joinUrl;
+    }
+
+    /** A04. 새 봇 연결을 시작한다. 이전 연결의 M02 보고는 이후 무시된다. */
+    public void startAgentConnection(String connectionId) {
+        agentConnectionId = connectionId;
+        agentStatus = AgentStatus.CONNECTING;
+    }
+
+    public void changeAgentStatus(AgentStatus status) {
+        agentStatus = status;
     }
 
     public VoiceCollectionStatus getCollectionStatus() {

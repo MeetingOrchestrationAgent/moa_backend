@@ -30,6 +30,9 @@ public enum ErrorCode {
     AGENT_NOT_CONNECTED(HttpStatus.CONFLICT, "AGENT_NOT_CONNECTED", "AI 가 회의에 연결된 뒤 수집할 수 있습니다."),
     CONSENT_REQUIRED(HttpStatus.CONFLICT, "CONSENT_REQUIRED", "모든 참석자가 동의해야 수집할 수 있습니다."),
     INVALID_COLLECTION_STATE(HttpStatus.CONFLICT, "INVALID_COLLECTION_STATE", "지금 수집 상태에서는 할 수 없는 요청입니다."),
+    WEBEX_REAUTH_REQUIRED(HttpStatus.CONFLICT, "WEBEX_REAUTH_REQUIRED", "Webex 회의 정보를 읽으려면 다시 로그인해야 합니다."),
+    AGENT_JOIN_REJECTED(HttpStatus.CONFLICT, "AGENT_JOIN_REJECTED", "AI 봇이 입장 요청을 거절했습니다."),
+    BOT_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "BOT_UNAVAILABLE", "AI 봇 서비스에 연결할 수 없습니다."),
     INTERACTION_NOT_FOUND(HttpStatus.NOT_FOUND, "INTERACTION_NOT_FOUND", "해당 회의의 문답을 찾을 수 없습니다."),
 
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "요청 형식이 올바르지 않습니다."),

@@ -24,6 +24,12 @@ public class JwtFilter extends OncePerRequestFilter {
     private final SecurityErrorWriter errors;
     private final UserService users;
 
+    // 봇 내부 연동(/internal/**)의 Authorization 은 사용자 JWT 가 아니라 내부 서비스 토큰이다.
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return request.getRequestURI().startsWith(request.getContextPath() + "/internal/");
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {

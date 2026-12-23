@@ -61,6 +61,8 @@ class SecurityConfig {
                                 "/v3/api-docs/**", "/v3/api-docs.yaml", "/error").permitAll()
                         .requestMatchers("/api/v1/auth/webex/start", "/api/v1/auth/webex/callback",
                                 "/api/v1/auth/signup", "/api/v1/auth/login", "/oauth2/authorization/webex", "/login/oauth2/code/webex").permitAll()
+                        // 봇 내부 연동은 사용자 JWT 가 아닌 내부 서비스 토큰을 컨트롤러에서 확인한다.
+                        .requestMatchers("/internal/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(config -> config
                         .authenticationEntryPoint((request, response, exception) ->

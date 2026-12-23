@@ -1,11 +1,12 @@
 # Webex 로그인 실행
 
-Webex Developer Portal에서 Integration을 등록하고 openid, email, profile, spark:people_read 권한을 사용한다.
-Integration의 Scopes에 `spark:people_read`를 활성화해야 한다.
+Webex Developer Portal에서 Integration을 등록하고 openid, email, profile, spark:people_read, meeting:schedules_read 권한을 사용한다.
+Integration의 Scopes에 `spark:people_read`와 `meeting:schedules_read`를 활성화해야 한다.
 로그인 성공 시 Webex 액세스 토큰으로 `/v1/people/me`를 조회해 응답의 `id`를 `users.webex_user_id`에 저장한다.
 OIDC의 `sub`와 People API의 `id`는 구분해서 저장하며, 신규 회원 INSERT 시 `webex_user_id`도 함께 저장한다.
 기존 회원은 `ON CONFLICT DO NOTHING`으로 갱신하지 않으므로, 이미 누락된 사용자 ID는 별도 보정이 필요하다.
-사용자 조회가 실패하면 로그인 실패 응답을 반환하고, 조회 후 Webex 토큰은 저장소에서 제거한다.
+사용자 조회가 실패하면 로그인 실패 응답을 반환하고, 조회 후 OAuth 세션의 Webex 토큰은 제거한다.
+AI 입장(A04)에서 봇이 들어갈 회의 주소(`webLink`)를 읽도록, Webex 액세스 토큰만 Redis `moa:webex:token:{userId}` 에 토큰 만료 시각(최대 14일)까지 둔다. DB 와 리프레시 토큰은 쓰지 않는다. 토큰이 없거나 만료되면 A04 는 `409 WEBEX_REAUTH_REQUIRED` 로 다시 로그인을 요청한다 (moa_backend#21).
 Redirect URI는 http://localhost:8080/api/v1/auth/webex/callback 과 정확히 일치시킨다.
 
 ## 실행 설정
@@ -21,6 +22,9 @@ moa:
     frontend-redirect-uri: "http://localhost:3000/auth/complete"
     ticket-ttl: 60s
     access-token-ttl: 1h
+  agent:
+    bot-url: "http://127.0.0.1:3001"          # 회의 봇 주소 (기본값)
+    service-token: "봇의 INTERNAL_SERVICE_TOKEN 과 같은 값"
 jwt:
   secret: "32바이트 이상의 랜덤 키를 Base64로 인코딩한 값"
 ```

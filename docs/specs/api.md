@@ -109,10 +109,7 @@ U01.–U03.은 서버 주도 Authorization Code + PKCE 설계안이다. 서버�
 | A10.                                      | `GET /projects/{projectId}/meetings`    | 내 참가 기록이 있는 프로젝트 회의 목록을 조회한다. | Query `cursor?, size?, meetingStatus?` | `items: Meeting[], nextCursor?` | React 프론트(브라우저) → Spring Boot | 프로젝트 멤버 | 200 |
 | A02.                                      | `GET /meetings/{meetingId}`             | DB 회의 정보와 현재 연결 상태를 조회한다.     | 없음                                     | `MeetingDetail`                 | React 프론트(브라우저) → Spring Boot | 회의 참가자  | 200 |
 | A03. | `GET /meetings/by-webex` | 임베디드 앱이 Embedded SDK 로 받은 Webex 회의 ID 로 등록된 MOA 회의를 찾는다. 미등록 회의와 프로젝트 멤버가 아닌 사용자는 모두 `404 MEETING_NOT_FOUND`. | Query `webexMeetingId` (이전 이름 `webexMeetingRef`) | `Meeting` | React 프론트(브라우저) → Spring Boot | 회의가 속한 프로젝트의 활성 멤버 | 200 |
-| A04.                                      | `POST /meetings/{meetingId}/agent/join` | ***• AI 선수 입장***              
-
-• 처리 중에는 202,
-이미 연결된 경우 200을 반환한다. | 없음 | `meetingId, agentStatus` | React 프론트(브라우저) → Spring Boot | 회의 관리자 | 202 / 200 |
+| A04. | `POST /meetings/{meetingId}/agent/join` | AI 봇을 회의에 들여보낸다. 봇에 M01 `JOIN` 을 보내고 `202 CONNECTING`, 이미 입장 중이거나 연결돼 있으면 명령 없이 `200`. 봇이 들어갈 주소는 저장된 `webexJoinUrl` 을 쓰고, 없으면 요청자의 Webex 토큰으로 `GET /v1/meetings/{id}` 의 `webLink` 를 읽어 저장한다 (moa_backend#21). 오류 `409 WEBEX_REAUTH_REQUIRED`(다시 로그인), `409 WEBEX_JOIN_URL_UNAVAILABLE`, `409 AGENT_JOIN_REJECTED`, `503 BOT_UNAVAILABLE`. | 없음 | `meetingId, agentStatus` | React 프론트(브라우저) → Spring Boot | 회의 관리자 (`HOST`, `ADMIN`) | 202 / 200 |
 | A05. | `POST /meetings/{meetingId}/consent` | 내 음성 수집 동의·거절·철회. 거절·철회하면 수집 중이던 회의는 `WAITING_CONSENT` 로 멈춘다. | `{decision}` (`ACCEPTED`, `DECLINED`, `REVOKED`) | `myConsent, collectionStatus, consentSatisfied` | React 프론트(브라우저) → Spring Boot | 회의 참가자 | 200 |
 | A06. | `POST /meetings/{meetingId}/collection` | 음성 수집 시작·일시중지·재개. `START` 는 `STOPPED`, `RESUME` 은 `PAUSED`·`WAITING_CONSENT`, `PAUSE` 는 `COLLECTING` 에서 쓴다. | `{action}` (`START`, `PAUSE`, `RESUME`) | `collectionStatus, consentSatisfied` | React 프론트(브라우저) → Spring Boot | 회의 관리자 (`HOST`, `ADMIN`) | 200 |
 | A07. | `GET /meetings/{meetingId}/participants` | 회의 참여자 목록 조회 |
@@ -394,6 +391,14 @@ Embedded Apps SDK 문서는 `getUser()`의 개인 정보가 보호 설정에 따
 세대다. `SET_AUDIO_FORWARDING`, `STOP_PLAYBACK` 및 세 `PLAYBACK_*` 이벤트에는 필수다. 취소·종료의 재생 중단 명령에는 대상 문답이 시작된 세대를 사용한다. 연결 및 참석
 이벤트는 활성 `agentConnectionId`와 `rosterVersion`을 기준으로 처리한다. 명령과 이벤트의 재시도에는 원래 ID를 그대로 사용한다. 이벤트의 `disposition`
 은 `APPLIED / DUPLICATE / IGNORED`다.
+
+현재 구현 (moa_backend#21):
+- M01 은 `moa.agent.bot-url` 로 보내고, M01·M02 모두 `Authorization: Bearer {moa.agent.service-token}` 으로 인증한다. 봇의 `INTERNAL_SERVICE_TOKEN` 과 같은 값이다.
+- A04 가 `JOIN` 마다 새 `agentConnectionId` 를 만들어 회의에 저장한다. 이 ID 가 아닌 M02 보고는 `IGNORED` 다.
+- M02 `AGENT_STATUS_CHANGED` 는 저장 뒤 W01 `AGENT_STATUS_CHANGED` 로 알린다. `DISCONNECTED`·`FAILED` 면 수집을 `STOPPED` 로 멈춘다 (`reasonCode: AGENT_DISCONNECTED`).
+- M02 `WEBEX_MEETING_ENDED` 는 회의를 `COMPLETED` 로 바꾸고 W01 `MEETING_STATUS_CHANGED` 로 알린다.
+- M02 `TRANSCRIPT_SEGMENT`(봇 구현, 명세 밖)는 전사 기능 전까지 `IGNORED` 다. `SET_AUDIO_FORWARDING`, `LEAVE`, 나머지 M02 이벤트는 아직 보내거나 처리하지 않는다.
+- 같은 `eventId` 는 Redis 에 하루 동안 기록해 `DUPLICATE` 로 답한다.
 
 ### M03. 미디어 메시지
 
