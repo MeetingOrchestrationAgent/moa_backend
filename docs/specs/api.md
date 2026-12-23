@@ -400,6 +400,7 @@ Embedded Apps SDK 문서는 `getUser()`의 개인 정보가 보호 설정에 따
 - A04 가 `JOIN` 마다 새 `agentConnectionId` 를 만들어 회의에 저장한다. 이 ID 가 아닌 M02 보고는 `IGNORED` 다.
 - M02 `AGENT_STATUS_CHANGED` 는 저장 뒤 W01 `AGENT_STATUS_CHANGED` 로 알린다. `DISCONNECTED`·`FAILED` 면 수집을 `STOPPED` 로 멈춘다 (`reasonCode: AGENT_DISCONNECTED`).
 - M02 `WEBEX_MEETING_ENDED` 는 회의를 `COMPLETED` 로 바꾸고 W01 `MEETING_STATUS_CHANGED` 로 알린다.
+- 봇은 M02 `WEBEX_MEETING_STARTED` 를 보내지 않는다. 회의의 `startedAt` 은 봇이 처음 `AGENT_STATUS_CHANGED` `CONNECTED` 를 보고한 시각으로 한 번만 기록하고, W01 `MEETING_STATUS_CHANGED` 로 알린다 (moa_backend#29). 다시 연결돼도 바뀌지 않는다.
 - M02 `TRANSCRIPT_SEGMENT`(#23)는 봇이 STT를 완료한 뒤 `payload: {utteranceId, text, startedAt, endedAt, speakerWebexUserId?}`을 보낸다. 현재 연결의 진행 중인 회의가 `COLLECTING`일 때만 반영한다. 나머지는 `IGNORED`다. 발화 ID와 본문은 공백이 아닌 문자열이며 시작 시각은 종료 시각보다 앞서야 한다. 잘못된 전사 입력은 400이다.
 - 같은 회의에 저장된 `eventId` 또는 `utteranceId`가 다시 들어오면 `DUPLICATE`로 답한다. 전사 외 이벤트는 Redis에 `eventId`를 하루 동안 기록한다.
 - 회의별 순번으로 저장한 뒤 W01 `TRANSCRIPT_FINAL`의 `payload`에 `utteranceId`와 `segment`를 보낸다. 일반 발언은 DB의 `MEETING_SPEECH / ACTIVE`를 API의 `SPEECH / FINAL`로 변환한다. 단일 활성 화자의 Webex 사용자 ID가 현재 회의의 활성 참가자 한 명과 일치하면 해당 ID를 `speakerParticipantId`에 연결하고 `ESTIMATED`를 사용한다. 후보가 복수이거나 참가자와 일치하지 않으면 `speakerParticipantId=null`, `speakerStatus=UNKNOWN`이다.
