@@ -7,12 +7,14 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.listener.PatternTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -23,7 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MeetingEvents {
 
     private static final String PREFIX = "moa:chat:events:";
-    private static final long SUBSCRIPTION_TIMEOUT_MILLIS = 300_000L;
+    private static final long SUBSCRIPTION_TIMEOUT_MILLIS = Duration.ofMinutes(30).toMillis();
+    private static final long HEARTBEAT_INTERVAL_MILLIS = 15_000L;
     private final ParticipantRepository participantRepository;
     private final Map<UUID, Map<SseEmitter, Long>> rooms = new ConcurrentHashMap<>();
     private final StringRedisTemplate redis;
@@ -88,6 +91,26 @@ public class MeetingEvents {
         }
 
         return emitter;
+    }
+
+    /**
+     * 프록시(Vite, ngrok 등)를 거치면 서버가 구독을 끝내도 클라이언트가 모를 수 있다.
+     * 주기적으로 주석을 보내, 이것이 끊기면 클라이언트가 다시 연결하게 한다. 보내지 못한 구독은 정리한다.
+     */
+    @Scheduled(fixedDelay = HEARTBEAT_INTERVAL_MILLIS)
+    public void sendHeartbeats() {
+        rooms.forEach((meetingId, room) -> room.keySet().forEach(emitter -> {
+            try {
+                emitter.send(SseEmitter.event().comment("ping"));
+            } catch (IOException | IllegalStateException disconnected) {
+                remove(meetingId, emitter);
+            }
+        }));
+    }
+
+    int subscriberCount(UUID meeting) {
+        Map<SseEmitter, Long> room = rooms.get(meeting);
+        return room == null ? 0 : room.size();
     }
 
     private void remove(UUID meeting, SseEmitter emitter) {

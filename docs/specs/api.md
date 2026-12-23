@@ -352,6 +352,8 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 Embedded Apps SDK 문서는 `getUser()`의 개인 정보가 보호 설정에 따라 원래 값 또는 파생값일 수 있다고 설명한다. SDK에서 읽은 값을 OIDC의 `sub`나 회의 참가자 식별자와 동일하게
 가정하지 않는다. [Embedded Apps API Reference](https://developer.webex.com/docs/embedded-apps-api-reference)
 
+W01 구독은 30분 뒤 서버가 끝내고, 그 사이 15초마다 주석 `:ping` 을 보낸다. Vite·ngrok 같은 프록시는 서버가 끝낸 스트림을 클라이언트에 알리지 않을 수 있으므로, 클라이언트는 한동안(프론트 45초) 아무것도 받지 못하면 다시 연결하고 놓친 내용을 다시 읽는다 (moa_backend#32).
+
 현재 W01은 연결 직후 `READY`를 보내고, 질문 등록과 AI 답변 조각·완료·실패·취소 및 확정 전사(`TRANSCRIPT_FINAL`)를 같은 SSE 연결로 전달한다. 연결 예시는 [회의 채팅 연동 문서](../meeting-chat.md)에서 확인한다.
 
 아래는 W01 회의 이벤트 목록이다.
