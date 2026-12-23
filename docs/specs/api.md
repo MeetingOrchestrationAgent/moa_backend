@@ -113,6 +113,8 @@ U01.–U03.은 서버 주도 Authorization Code + PKCE 설계안이다. 서버�
 
 • 처리 중에는 202,
 이미 연결된 경우 200을 반환한다. | 없음 | `meetingId, agentStatus` | React 프론트(브라우저) → Spring Boot | 회의 관리자 | 202 / 200 |
+| A05. | `POST /meetings/{meetingId}/consent` | 내 음성 수집 동의·거절·철회. 거절·철회하면 수집 중이던 회의는 `WAITING_CONSENT` 로 멈춘다. | `{decision}` (`ACCEPTED`, `DECLINED`, `REVOKED`) | `myConsent, collectionStatus, consentSatisfied` | React 프론트(브라우저) → Spring Boot | 회의 참가자 | 200 |
+| A06. | `POST /meetings/{meetingId}/collection` | 음성 수집 시작·일시중지·재개. `START` 는 `STOPPED`, `RESUME` 은 `PAUSED`·`WAITING_CONSENT`, `PAUSE` 는 `COLLECTING` 에서 쓴다. | `{action}` (`START`, `PAUSE`, `RESUME`) | `collectionStatus, consentSatisfied` | React 프론트(브라우저) → Spring Boot | 회의 관리자 (`HOST`, `ADMIN`) | 200 |
 | A07. | `GET /meetings/{meetingId}/participants` | 회의 참여자 목록 조회 |
 Query `cursor?, size?` | `items: Participant[], nextCursor?` | React 프론트(브라우저) → Spring Boot | 회의 참가자 | 200 |
 | A21. | `POST /meetings/{meetingId}/participants/me` | MOA 참가를 등록한다. 신규 참가자의 역할은 `ATTENDEE`이며 재요청 시 기존 기록과 역할을 반환한다. | 없음 | `Participant` | React 프론트(브라우저) → Spring Boot | 활성 프로젝트 멤버 | 200 |
@@ -237,6 +239,8 @@ I03.을 호출한다. | Path `inviteCode`. 본문 없음. | React 페이지 (HTM
 
 `Participant` = `participantId, userId, name?, role, isPresent` (`isPresent`는 상태를 재확인 중이면 `null`).
 
+- A05.–A06.의 수집 대상은 활성 프로젝트 멤버인 참가자다. `consentSatisfied` 는 이들 전원이 `ACCEPTED` 인지다. 수집 중 미동의 참가자가 A21.로 들어오거나 누가 거절·철회하면 `WAITING_CONSENT` 로 멈추고, 동의가 다시 모여도 재개(`RESUME`)는 관리자가 한다.
+- A06.의 `START`·`RESUME` 은 AI 가 연결되지 않았으면 `409 AGENT_NOT_CONNECTED`, 전원 동의가 아니면 `409 CONSENT_REQUIRED`, 지금 상태에서 쓸 수 없는 동작이면 `409 INVALID_COLLECTION_STATE` 다. 이미 목표 상태면 그대로 200 을 반환한다. 수집 상태가 바뀌면 W01 `COLLECTION_STATUS_CHANGED` 를 보낸다.
 - A21.은 로그인 사용자와 활성 프로젝트 멤버 여부를 확인해 MOA 참가 기록을 저장한다. 실제 Webex 참석 검증은 별도 연동 범위이므로 `isPresent`는 `null`이다. 종료된 회의는 `409 MEETING_ALREADY_ENDED`를 반환한다.
 - A22.는 회의 참가 기록의 `participantId`를 받는다. 다른 회의 소속이거나 존재하지 않는 참가 기록은 `404 PARTICIPANT_NOT_FOUND`를 반환한다. `HOST` 부여는 `400 INVALID_REQUEST`, 주최자 기록 변경은 `403 FORBIDDEN`이다.
 
@@ -464,7 +468,7 @@ Spring AI의 채팅 응답 스트리밍, STT 전사 응답의 스트리밍, 실�
 |-------------------------------------|-----------------------------------------------------------------------------------|-----------------------------------------------------|
 | `meetingStatus`                     | `REGISTERED, ACTIVE, ENDING, ENDED`                                               | 등록 후 검증된 회의 시작에 `ACTIVE`, MOA 종료 완료에 `ENDED`를 기록한다. |
 | `agentStatus`                       | `DISCONNECTED, CONNECTING, LOBBY, CONNECTED, RECONNECTING, FAILED`                | SDK 참가자 연결 상태다. `CONNECTED`와 수집 가능 여부를 개별로 체크한다.    |
-| `collectionStatus`                  | `ACTIVE, STOPPED`                                                                  | 회의 음성 수집 상태다. 현재 상세 응답은 `STOPPED`를 반환하며 실제 수집 상태 연동은 구현 전이다. |
+| `collectionStatus`                  | `STOPPED, WAITING_CONSENT, COLLECTING, PAUSED`                                     | 회의 음성 수집 상태다. 수집 대상 전원 동의와 `agentStatus=CONNECTED` 일 때만 `COLLECTING` 이 된다. |
 | `myConsent`                         | `PENDING, ACCEPTED, DECLINED, REVOKED`                                            | 최초 미동의와 기존 동의 철회를 구분한다.                             |
 | `channel / invocationType`          | `VOICE, CHAT` / `BUTTON, WAKEWORD, CHAT`                                          | 문답의 응답 채널과 호출 방식을 기록한다.                             |
 | `Interaction.status`                | `QUEUED, LISTENING, GENERATING, SPEAKING, COMPLETED, CANCELING, CANCELED, FAILED` | 채팅은 음성 수집·재생 단계를 생략한다.                              |

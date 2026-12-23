@@ -5,6 +5,7 @@ import com.moa.backend.domain.meeting.entity.Meeting;
 import com.moa.backend.domain.meeting.entity.Participant;
 import com.moa.backend.domain.meeting.enums.MeetingStatus;
 import com.moa.backend.domain.meeting.enums.ParticipantRole;
+import com.moa.backend.domain.meeting.enums.VoiceCollectionStatus;
 import com.moa.backend.domain.meeting.repository.MeetingRepository;
 import com.moa.backend.domain.meeting.repository.ParticipantRepository;
 import com.moa.backend.domain.project.entity.ProjectMemberId;
@@ -27,6 +28,7 @@ public class ParticipantService {
     private final ProjectMemberRepository memberRepository;
     private final UserRepository userRepository;
     private final MeetingRepository meetingRepository;
+    private final CollectionEvents collectionEvents;
 
     public Participant requireParticipant(UUID meetingId, Long userId) {
         Participant participant = participantRepository.findByMeetingIdAndUserId(meetingId, userId)
@@ -49,8 +51,22 @@ public class ParticipantService {
         }
 
         Participant participant = participantRepository.findByMeetingIdAndUserId(meetingId, userId)
-                .orElseGet(() -> participantRepository.save(new Participant(meeting, userId, ParticipantRole.ATTENDEE)));
+                .orElse(null);
+        if (participant == null) {
+            participant = participantRepository.save(new Participant(meeting, userId, ParticipantRole.ATTENDEE));
+            waitForNewcomerConsent(meeting);
+        }
         return toResponse(participant);
+    }
+
+    /** 수집 중에 아직 동의하지 않은 참가자가 들어오면 수집을 멈추고 동의를 기다린다 (A05–A06 정책). */
+    private void waitForNewcomerConsent(Meeting meeting) {
+        if (meeting.getCollectionStatus() != VoiceCollectionStatus.COLLECTING) {
+            return;
+        }
+        meeting.changeCollectionStatus(VoiceCollectionStatus.WAITING_CONSENT);
+        boolean satisfied = participantRepository.countUnconsented(meeting.getMeetingId()) == 0;
+        collectionEvents.changed(meeting.getMeetingId(), VoiceCollectionStatus.WAITING_CONSENT, satisfied, "NEW_PARTICIPANT");
     }
 
     @Transactional

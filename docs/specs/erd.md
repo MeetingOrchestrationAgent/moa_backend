@@ -85,18 +85,29 @@
         | `IN_PROGRESS` | 회의 진행 중 |
         | `COMPLETED` | 회의 정상 종료 |
 
-- agent_status ( varchar ) : ai agent 의 상태
+- agent_status ( varchar ) : AI 봇의 Webex 회의 연결 상태. API 명세 공통 상태값이며 봇이 M02 로 보고하는 값과 같다 (moa_backend#19)
     - +) agent_status type
+
+        | 값 | 뜻 |
+        | --- | --- |
+        | `DISCONNECTED` | 회의에 없음 (기본값) |
+        | `CONNECTING` | 입장 시도 중 (A04 직후) |
+        | `LOBBY` | Webex 대기실에서 입장 허용 대기 |
+        | `CONNECTED` | 회의 안에 있음 |
+        | `RECONNECTING` | 끊겨서 다시 연결 중 |
+        | `FAILED` | 이번 입장 실패. 다시 들어가려면 A04 를 다시 호출 |
+
+- collection_status ( varchar, NULL ) : 음성 수집(전사) 상태. null 은 `STOPPED` 와 같다 (moa_backend#19)
+    - +) collection_status type
 
         | 값 | 뜻 | 이 상태에서 하는 일 |
         | --- | --- | --- |
-        | `WRITING_PROGRESS` | 전사 진행중 | 발언을 전사해서 저장하고, 
-        호출어나 버튼 호출을 기다림 |
-        | `WRITING_PAUSED` | 일시중지 | 호스트가 중지한 상태. 
-        들어오는 음성은 버리고, 구간은 `transcript_segment`의 `PAUSED` 행으로 기록 |
-        | `ENDED` | 종료 | 회의 처리 완료 (요약을 마쳤거나 요약 없이 종료). 
-        수집과 답변은 회의가 끝났을 때 이미 중단됨 |
-        | `SUMMARIZING` | 요약중 | 회의 종료 후 AI 요약 중 |
+        | `STOPPED` | 수집 전 | 음성을 받지 않음. 회의가 끝나면 이 값으로 돌아감 |
+        | `WAITING_CONSENT` | 동의 대기 | 미동의 참석자 입장·동의 거절·철회로 멈춤. 들어오는 음성은 버림 |
+        | `COLLECTING` | 수집 중 | 발언을 전사해서 저장하고, 호출어나 버튼 호출을 기다림 |
+        | `PAUSED` | 일시중지 | 관리자가 멈춤. 들어오는 음성은 버리고, 구간은 `transcript_segment`의 `PAUSED` 행으로 기록 |
+
+    - 이전 설계의 `WRITING_PROGRESS`·`WRITING_PAUSED` 는 `COLLECTING`·`PAUSED` 로, `ENDED`·`SUMMARIZING` 은 `meeting_status` 와 요약 상태(A17)로 옮겼다.
 
 - +) status diagram
 
@@ -106,22 +117,29 @@
             direction LR
             MI["IN_PROGRESS<br/>진행 중"] -->|회의 종료| MC["COMPLETED<br/>정상 종료"]
         end
-    
-        subgraph A["agent_status (AI 에이전트)"]
+
+        subgraph A["agent_status (AI 봇 연결)"]
             direction LR
-            AP["WRITING_PROGRESS<br/>전사 진행 중"] -->|호스트 중지| AZ["WRITING_PAUSED<br/>일시중지"]
-            AZ -->|재개| AP
-            Q{"요약 요청?"}
-            Q -->|예| AS["SUMMARIZING<br/>요약 중"]
-            Q -->|아니오| AE["ENDED<br/>종료"]
-            AS -->|요약 완료| AE
-            AE -.->|나중에 요약 요청| AS
+            AD["DISCONNECTED"] -->|A04 입장| AC["CONNECTING"]
+            AC --> AL["LOBBY"]
+            AL --> AO["CONNECTED"]
+            AC --> AO
+            AO --> AR["RECONNECTING"]
+            AR --> AO
+            AC -.-> AF["FAILED"]
+            AO -.-> AF
         end
-    
-        MI -.->|meeting 생성 = 전사 시작| AP
-        MC -.->|종료 처리| Q
-        AP -.->|회의 종료| Q
-        AZ -.->|회의 종료| Q
+
+        subgraph C["collection_status (음성 수집)"]
+            direction LR
+            CS["STOPPED"] -->|START<br/>AI 연결 + 전원 동의| CC["COLLECTING"]
+            CC -->|PAUSE| CP["PAUSED"]
+            CP -->|RESUME| CC
+            CC -->|거절·철회·미동의 참석자 입장| CW["WAITING_CONSENT"]
+            CW -->|RESUME<br/>전원 동의| CC
+        end
+
+        MC -.->|종료 처리| CS
     ```
 
 - started_at ( timestamptz ) : 시작 시각
@@ -150,6 +168,8 @@
 - user_id ( bigint, FK→[users.id](http://users.id) ) : 참석한 사용자 ID
 - `project_id`, FK
 - role ( varchar ) : `HOST | ADMIN | ATTENDEE`. 회의 등록자는 `HOST`, 이후 참가자는 `ATTENDEE`로 생성된다. `HOST`는 다른 참가자의 역할을 `ADMIN` 또는 `ATTENDEE`로 변경할 수 있다.
+- consent_status ( varchar, NULL ) : 음성 수집 동의 `PENDING | ACCEPTED | DECLINED | REVOKED`. null 은 `PENDING` 과 같다. 수집 대상(활성 프로젝트 멤버인 참가자) 전원이 `ACCEPTED` 여야 수집한다 (A05)
+- consent_updated_at ( timestamptz, NULL ) : 마지막 동의 결정 시각
 - joined_at ( timestamptz ) : 입장 시각
 
 - (meeting_id, user_id) ( UK ) : 같은 회의 중복 참석 기록 방지
