@@ -8,18 +8,14 @@ import com.moa.backend.domain.meeting.enums.AgentStatus;
 import com.moa.backend.domain.meeting.enums.MeetingStatus;
 import com.moa.backend.domain.meeting.enums.VoiceCollectionStatus;
 import com.moa.backend.domain.meeting.repository.MeetingRepository;
-import com.moa.backend.domain.meeting.service.AgentCommandClient;
-import com.moa.backend.domain.meeting.service.AgentEventService;
-import com.moa.backend.domain.meeting.service.MeetingAgentService;
-import com.moa.backend.domain.meeting.service.MeetingCollectionService;
-import com.moa.backend.domain.meeting.service.MeetingEvents;
-import com.moa.backend.domain.meeting.service.MeetingQueryService;
-import com.moa.backend.domain.meeting.service.ParticipantService;
+import com.moa.backend.domain.meeting.service.*;
 import com.moa.backend.domain.project.service.ProjectMeetingRegistrationService;
 import com.moa.backend.domain.project.service.ProjectMemberService;
 import com.moa.backend.domain.project.service.ProjectService;
-import com.moa.backend.domain.transcript.entity.TranscriptSegment;
+import com.moa.backend.domain.summary.entity.SummaryStatus;
+import com.moa.backend.domain.summary.service.MeetingSummaryService;
 import com.moa.backend.domain.transcript.dto.TranscriptSegmentListResponse;
+import com.moa.backend.domain.transcript.entity.TranscriptSegment;
 import com.moa.backend.domain.transcript.enums.SpeakerStatus;
 import com.moa.backend.domain.transcript.enums.TranscriptStatus;
 import com.moa.backend.domain.transcript.enums.TranscriptType;
@@ -49,9 +45,8 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.*;
 
 @SpringBootTest
@@ -79,6 +74,8 @@ class MeetingAgentTest {
     MeetingAgentService agent;
     @Autowired
     AgentEventService agentEvents;
+    @Autowired
+    MeetingSummaryService summaries;
     @Autowired
     TranscriptService transcripts;
     @Autowired
@@ -213,10 +210,12 @@ class MeetingAgentTest {
         assertEquals(AgentStatus.DISCONNECTED, left.getAgentStatus());
         assertEquals(VoiceCollectionStatus.STOPPED, left.getCollectionStatus());
 
+        assertEquals(SummaryStatus.NOT_REQUESTED, summaries.getSummary(meetingId, hostId).getStatus());
         assertEquals("APPLIED", receive(meetingId, connectionId, "WEBEX_MEETING_ENDED", Map.of()));
         Meeting ended = meetings.findById(meetingId).orElseThrow();
         assertEquals(MeetingStatus.COMPLETED, ended.getMeetingStatus());
         assertNotNull(ended.getEndedAt());
+        assertEquals(SummaryStatus.PENDING, summaries.getSummary(meetingId, hostId).getStatus());
         assertEquals("IGNORED", receive(meetingId, connectionId, "WEBEX_MEETING_ENDED", Map.of()));
         assertError(ErrorCode.MEETING_ALREADY_ENDED, () -> agent.join(meetingId, hostId));
     }
@@ -369,7 +368,7 @@ class MeetingAgentTest {
         Long projectId = Long.valueOf(projects.createProject(hostId, "AI 입장").getProjectId());
         members.addMembers(projectId, hostId, List.of(users.findById(memberId).orElseThrow().getEmail()));
         return registration.registerMeeting(projectId, hostId,
-                new MeetingRegistrationRequest("webex-" + UUID.randomUUID(), "AI 회의", joinUrl, scheduledMeetingId))
+                        new MeetingRegistrationRequest("webex-" + UUID.randomUUID(), "AI 회의", joinUrl, scheduledMeetingId))
                 .getMeetingId();
     }
 

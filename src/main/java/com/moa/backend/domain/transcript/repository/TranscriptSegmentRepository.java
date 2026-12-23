@@ -11,6 +11,8 @@ import java.util.UUID;
 
 public interface TranscriptSegmentRepository extends JpaRepository<TranscriptSegment, Long> {
 
+    List<TranscriptSegment> findByMeetingIdAndSeqLessThanEqualOrderBySeqAsc(UUID meetingId, int throughSeq);
+
     List<TranscriptSegment> findByMeetingIdAndSeqGreaterThanOrderBySeqAsc(UUID meetingId, int afterSeq, Pageable page);
 
     @Query("""

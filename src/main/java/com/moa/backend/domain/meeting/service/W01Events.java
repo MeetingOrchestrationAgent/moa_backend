@@ -32,7 +32,7 @@ public class W01Events {
         afterCommit(() -> meetingEvents.publish(meetingId, type, event));
     }
 
-    static void afterCommit(Runnable action) {
+    public static void afterCommit(Runnable action) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             action.run();
             return;

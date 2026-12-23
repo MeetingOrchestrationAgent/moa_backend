@@ -28,9 +28,29 @@ public class MeetingSummary {
     @Column(name = "created_at")
     private Instant createdAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 30)
+    private SummaryStatus status;
+
     @Column(name = "embedding", columnDefinition = "text")
     private String embedding;
 
     @Column(name = "embedding_model", length = 100)
     private String embeddingModel;
+
+    public MeetingSummary(UUID meetingId, Instant requestedAt) {
+        this.meetingId = meetingId;
+        createdAt = requestedAt;
+        status = SummaryStatus.PENDING;
+    }
+
+    public SummaryStatus getStatus() {
+        return status == null ? SummaryStatus.READY : status;
+    }
+
+    public void finish(String text, Instant finishedAt) {
+        summary = text;
+        createdAt = finishedAt;
+        status = text == null ? SummaryStatus.FAILED : SummaryStatus.READY;
+    }
 }
